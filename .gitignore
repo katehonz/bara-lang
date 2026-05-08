@@ -12,4 +12,6 @@ test_pvec
 test_pmap
 test_deps
 test_eval
+test_macros
+test_ai_assist
 books/

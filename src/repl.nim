@@ -1,6 +1,6 @@
 # AI-First REPL for Clojure/Nim
 import os, osproc, strutils, json, times, net
-import reader, emitter, types, macros, eval
+import reader, emitter, types, macros, eval, ai_assist
 
 type
   ReplMode* = enum
@@ -193,13 +193,18 @@ proc evalForm*(state: var ReplState, formStr: string): JsonNode =
   let elapsed = (epochTime() - startTime) * 1000
 
   if not ok:
+    var errObj = %*{
+      "type": "compiler/error",
+      "message": error,
+      "form": formStr
+    }
+    if ai_assist.hasAiConfig():
+      let aiRes = ai_assist.explainError(error, formStr, "REPL input")
+      if aiRes.ok:
+        errObj["ai_suggestion"] = %aiRes.suggestion
     return %*{
       "status": "error",
-      "error": {
-        "type": "compiler/error",
-        "message": error,
-        "form": formStr
-      },
+      "error": errObj,
       "meta": {
         "ns": state.ns,
         "ms": elapsed
@@ -262,6 +267,7 @@ proc runHumanRepl*(state: var ReplState) =
       echo ":defs        List defined vars"
       echo ":clear       Clear all definitions"
       echo ":ns          Show current namespace"
+      echo ":ai <desc>   Ask AI to generate Clojure code"
     of ":defs":
       for d in state.defs:
         if d.kind == ckList and d.items.len > 1 and d.items[1].kind == ckSymbol:
@@ -272,11 +278,25 @@ proc runHumanRepl*(state: var ReplState) =
     of ":ns":
       echo state.ns
     else:
-      let res = evalForm(state, cmd)
-      if res["status"].getStr() == "ok":
-        echo "=> " & res["result"]["printed"].getStr()
+      if cmd.startsWith(":ai "):
+        let description = cmd[4..^1].strip()
+        if description.len == 0:
+          echo "Usage: :ai <description>"
+        elif not ai_assist.hasAiConfig():
+          echo "No AI API key configured. Set DEEPSEEK_API_KEY, OPENAI_API_KEY, or MIMO_API_KEY."
+        else:
+          echo "🤖 Thinking..."
+          let aiRes = ai_assist.generateCode(description)
+          echo ai_assist.formatSuggestion(aiRes)
       else:
-        echo "Error: " & res["error"]["message"].getStr()
+        let res = evalForm(state, cmd)
+        if res["status"].getStr() == "ok":
+          echo "=> " & res["result"]["printed"].getStr()
+        else:
+          echo "Error: " & res["error"]["message"].getStr()
+          if res["error"].hasKey("ai_suggestion"):
+            echo ""
+            echo ai_assist.formatSuggestion(AiResponse(ok: true, suggestion: res["error"]["ai_suggestion"].getStr("")))
 
 proc runJsonRepl*(state: var ReplState) =
   var readyMsg = %*{ "status": "ready", "ns": state.ns, "mode": "json" }
@@ -385,7 +405,6 @@ proc handleClient(state: var ReplState, client: Socket) =
   var readyMsg = $(%*{ "status": "ready", "ns": state.ns, "mode": "nrepl" }) & "\n"
   client.send(readyMsg)
 
-  var buf = ""
   while true:
     try:
       var line = ""
