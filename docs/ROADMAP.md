@@ -53,10 +53,10 @@
 - [ ] Transients for batch mutations
 
 ## Phase 6: Clojure Core Library
-- [ ] `range`, `repeat`, `cycle`, `iterate`
+- [x] `range` (0/1/2/3 args), `repeat`, `cycle`, `iterate`
 - [x] `take`, `drop`, `partition`, `interleave`, `concat`
 - [x] `str`, `pr-str`, `println`, `prn`
-- [ ] `slurp`, `spit`, `read-line`
+- [x] `slurp`, `spit`, `read-line`
 - [ ] `meta`, `with-meta`, `vary-meta`
 - [x] `type`, `instance?`, `satisfies?`
 
