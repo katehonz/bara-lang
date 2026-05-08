@@ -1,3 +1,8 @@
+
+[← Back to Index](index.md)
+
+---
+
 # Clojure/Nim Architecture
 
 ## Overview
@@ -67,13 +72,15 @@ The `lib/cljnim_runtime.nim` module provides:
 - `cljAdd`, `cljMul`, etc. — polymorphic arithmetic
 - `cljRepr` — string representation
 
-### 4. Nim Interop (Future)
-Instead of Java interop, we will have Nim interop:
+### 4. Nim Interop
+Instead of Java interop, we have direct Nim interop:
 
 ```clojure
-(nim/import "strutils")
-(nim/call "strutils.join" ", " ["a" "b"])
+(nim/math/sin x)
+(nim/strutils/toUpper s)
 ```
+
+Nim modules are auto-imported when called via the `nim/module/fn` pattern.
 
 ## Module Responsibilities
 
@@ -82,13 +89,19 @@ Instead of Java interop, we will have Nim interop:
 | `src/reader.nim` | Parses `.clj` text into `CljVal` AST |
 | `src/emitter.nim` | Transforms `CljVal` AST into Nim source |
 | `src/repl.nim` | Human and AI REPL implementation |
+| `src/eval.nim` | Tree-walking interpreter for fast in-memory eval |
+| `src/deps.nim` | Dependency resolution (deps.edn format) |
+| `src/core.nim` | Core runtime functions (AOT compiled) |
 | `src/types.nim` | AST node types (used by reader/emitter) |
 | `src/macros.nim` | Macro expansion engine |
 | `src/runtime.nim` | Additional runtime helpers |
 | `lib/cljnim_runtime.nim` | Core runtime library |
+| `lib/cljnim_pvec.nim` | Persistent Vector (HAMT implementation) |
+| `lib/cljnim_pmap.nim` | Persistent Hash Map (HAMT implementation) |
+| `lib/cljnim_async.nim` | core.async channels runtime |
 
 ## Memory Model
 
 - Uses Nim's ORC garbage collector
 - `CljVal` is a `ref object` (heap-allocated)
-- Future: persistent data structures use structural sharing
+- Persistent data structures (Vector, Map, Set) use structural sharing via HAMT

@@ -1,3 +1,8 @@
+
+[← Към индекса](index.md)
+
+---
+
 # Архитектура на Clojure/Nim
 
 ## Общ Преглед
@@ -67,13 +72,15 @@ Clojure/Nim е **компилатор**, не интерпретатор. Сле
 - `cljAdd`, `cljMul`, и т.н. — полиморфна аритметика
 - `cljRepr` — текстово представяне
 
-### 4. Nim Interop (Бъдеще)
-Вместо Java interop, ще имаме Nim interop:
+### 4. Nim Interop
+Вместо Java interop, имаме директен Nim interop:
 
 ```clojure
-(nim/import "strutils")
-(nim/call "strutils.join" ", " ["a" "b"])
+(nim/math/sin x)
+(nim/strutils/toUpper s)
 ```
+
+Nim модулите се импортират автоматично при извикване през `nim/module/fn` шаблона.
 
 ## Отговорности на Модулите
 
@@ -82,13 +89,19 @@ Clojure/Nim е **компилатор**, не интерпретатор. Сле
 | `src/reader.nim` | Парсира `.clj` текст към `CljVal` AST |
 | `src/emitter.nim` | Трансформира `CljVal` AST в Nim изходен код |
 | `src/repl.nim` | Имплементация на human и AI REPL |
+| `src/eval.nim` | Tree-walking interpreter за бързо in-memory eval |
+| `src/deps.nim` | Резолюция на зависимости (deps.edn формат) |
+| `src/core.nim` | Core runtime функции (AOT компилирани) |
 | `src/types.nim` | Типове на AST възли (използват се от reader/emitter) |
 | `src/macros.nim` | Двигател за разширяване на макроси |
 | `src/runtime.nim` | Допълнителни runtime помощници |
 | `lib/cljnim_runtime.nim` | Основна runtime библиотека |
+| `lib/cljnim_pvec.nim` | Persistent Vector (HAMT имплементация) |
+| `lib/cljnim_pmap.nim` | Persistent Hash Map (HAMT имплементация) |
+| `lib/cljnim_async.nim` | core.async channels runtime |
 
 ## Модел на Паметта
 
 - Използва Nim's ORC garbage collector
 - `CljVal` е `ref object` (заделя се на heap)
-- Бъдеще: persistent структури от данни използват структурно споделяне
+- Persistent структури от данни (Vector, Map, Set) използват структурно споделяне през HAMT

@@ -1,3 +1,8 @@
+
+[← Back to Index](index.md)
+
+---
+
 # Clojure/Nim User Guide
 
 ## Installation
@@ -83,8 +88,8 @@ Shows the Clojure AST as S-expressions.
 ; Keywords
 (def person {:name "Alice" :age 30})
 
-; Currently, maps and sets are limited. Full persistent
-; data structures (HAMT) are in development.
+; Maps and sets use persistent HAMT data structures
+; with structural sharing and O(log₃₂ n) operations.
 ```
 
 ### Recursion
