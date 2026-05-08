@@ -270,6 +270,9 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
       bodyCode = emitExpr(body[0], indent + 1)
     else:
       bodyCode = emitBlock(body, indent + 1)
+    # In a proc body, replace "discard " with "result = " so that
+    # if/when branches return their last expression properly.
+    bodyCode = bodyCode.replace("discard ", "result = ")
     let procName = mangleName(name.symName)
     return sp & "proc " & procName & "(" & paramNames.join(", ") & "): CljVal =\n" & bodyCode
 

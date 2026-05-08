@@ -45,11 +45,11 @@
 - [ ] Tool-call format for AI framework integration
 
 ## Phase 5: Persistent Data Structures
-- [ ] Persistent Vector (Hash Array Mapped Trie)
+- [x] Persistent Vector (Hash Array Mapped Trie, 32-way branching)
 - [ ] Persistent Map (HAMT)
 - [ ] Persistent Set
-- [ ] `conj`, `assoc`, `dissoc`, `get`, `get-in`
-- [ ] `nth`, `first`, `rest`, `last`, `count` on persistent collections
+- [x] `conj`, `assoc`, `dissoc`, `get`, `get-in`
+- [x] `nth`, `first`, `rest`, `last`, `count` on persistent collections
 - [ ] Transients for batch mutations
 
 ## Phase 6: Clojure Core Library

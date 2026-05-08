@@ -1,4 +1,4 @@
-image: nimlang/nim:2.0.0
+image: nimlang/nim:2.2.10
 
 stages:
   - test
@@ -10,10 +10,11 @@ test:
     - nim c -o:cljnim src/cljnim.nim
     - nim c -r tests/test_reader.nim
     - nim c -r tests/test_emitter.nim
+    - nim c -r tests/test_pvec.nim
     - ./cljnim compile examples/hello.clj /tmp/hello.nim
-    - nim c -r /tmp/hello.nim
+    - nim c --path:lib -r /tmp/hello.nim
     - ./cljnim compile examples/math.clj /tmp/math.nim
-    - nim c -r /tmp/math.nim
+    - nim c --path:lib -r /tmp/math.nim
   artifacts:
     paths:
       - cljnim
@@ -25,7 +26,6 @@ build-release:
     - main
   script:
     - nim c -d:release -o:cljnim src/cljnim.nim
-    - nim c -d:release -o:/tmp/bench_hello.nim
   artifacts:
     paths:
       - cljnim
