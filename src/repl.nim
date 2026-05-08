@@ -1,6 +1,6 @@
 # AI-First REPL for Clojure/Nim
 import os, osproc, strutils, json, times
-import reader, emitter, types
+import reader, emitter, types, macros
 
 type
   ReplMode* = enum
@@ -25,6 +25,7 @@ proc getLibPath(): string =
   return "lib"
 
 proc initReplState*(mode: ReplMode): ReplState =
+  initBuiltinMacros()
   result.mode = mode
   result.ns = "user"
   result.defs = @[]

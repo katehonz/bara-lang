@@ -1,6 +1,6 @@
 # Clojure/Nim — AI-First Clojure Compiler
 import os, osproc, strutils
-import reader, emitter, types, repl
+import reader, emitter, types, repl, macros
 
 proc getLibPath(): string =
   let appDir = getAppDir()
@@ -53,6 +53,7 @@ proc runFile*(inputPath: string) =
     quit(1)
 
 proc main() =
+  initBuiltinMacros()
   let args = commandLineParams()
   
   if args.len == 0:
