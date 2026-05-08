@@ -1,6 +1,6 @@
 # Clojure/Nim — AI-First Clojure Compiler
 import os, osproc, strutils, times
-import reader, emitter, types, repl, macros, deps, ai_assist
+import reader, emitter, types, repl, macros, deps, ai_assist, tui
 
 proc getLibPath(): string =
   let appDir = getAppDir()
@@ -206,6 +206,7 @@ proc main() =
     echo "  cljnim deps                              Resolve dependencies from deps.edn"
     echo "  cljnim -e '<code>'                       Evaluate expression"
     echo "  cljnim ai '<description>'                Generate Clojure code with AI"
+    echo "  cljnim tui                               Start interactive TUI"
     echo ""
     echo "REPL Commands:"
     echo "  :quit, :q       Exit REPL"
@@ -345,6 +346,9 @@ proc main() =
     else:
       stderr.writeLine(aiRes.suggestion)
       quit(1)
+
+  of "tui":
+    runTui()
 
   else:
     stderr.writeLine("Unknown command: " & cmd)
