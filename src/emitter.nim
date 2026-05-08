@@ -940,9 +940,9 @@ proc emitProgram*(forms: seq[CljVal]): string =
          stripped.startsWith("try:") or stripped.startsWith("var "):
         mainForms.add(code)
       elif i == forms.len - 1:
-        mainForms.add(indentStr(2) & "echo " & stripped)
+        mainForms.add(indentStr(2) & "echo cljRepr(" & stripped & ")")
       else:
-        mainForms.add(indentStr(2) & "discard " & stripped)
+        mainForms.add(indentStr(2) & "discard cljRepr(" & stripped & ")")
 
   var lines = headerLines
   # Add collected Nim imports
