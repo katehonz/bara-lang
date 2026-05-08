@@ -96,6 +96,18 @@ proc runtimeName(op: string): string =
   of "deref": "cljDeref"
   of "reset!": "cljReset"
   of "swap!": "cljSwap"
+  # ---- File operations ----
+  of "file/read": "cljFileRead"
+  of "file/write": "cljFileWrite"
+  of "file/append": "cljFileAppend"
+  of "file/ls": "cljFileLs"
+  of "file/exists?": "cljFileExists"
+  # ---- Git operations ----
+  of "git/status": "cljGitStatus"
+  of "git/commit": "cljGitCommit"
+  of "git/push": "cljGitPush"
+  of "git/diff": "cljGitDiff"
+  of "git/log": "cljGitLog"
   else: ""
 
 proc emitArgs(args: seq[CljVal]): string =
