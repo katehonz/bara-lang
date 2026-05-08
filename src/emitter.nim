@@ -132,6 +132,7 @@ proc runtimeName(op: string): string =
   of "iterate": "cljIterate"
   of "interleave": "cljInterleave"
   of "quot": "cljQuot"
+  of "rem": "cljRem"
   of "instance?": "cljInstanceP"
   of "meta": "cljMeta"
   of "with-meta": "cljWithMeta"

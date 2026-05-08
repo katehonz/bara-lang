@@ -1,5 +1,5 @@
 # AI-First REPL for Clojure/Nim
-import os, osproc, strutils, sequtils, json, times, net
+import os, osproc, strutils, json, times, net
 import reader, emitter, types, macros, eval
 
 type

@@ -281,6 +281,22 @@ proc cljMax*(args: seq[CljVal]): CljVal =
     if args[i].kind == ckInt and result.kind == ckInt:
       if args[i].intVal > result.intVal: result = args[i]
 
+proc cljQuot*(a, b: CljVal): CljVal =
+  if a.kind == ckInt and b.kind == ckInt:
+    if b.intVal == 0:
+      raise newException(CatchableError, "Division by zero")
+    cljInt(a.intVal div b.intVal)
+  else:
+    raise newException(CatchableError, "quot requires integers")
+
+proc cljRem*(a, b: CljVal): CljVal =
+  if a.kind == ckInt and b.kind == ckInt:
+    if b.intVal == 0:
+      raise newException(CatchableError, "Division by zero")
+    cljInt(a.intVal mod b.intVal)
+  else:
+    raise newException(CatchableError, "rem requires integers")
+
 # ---- Comparison ----
 
 proc cljNumEq*(args: seq[CljVal]): CljVal =
@@ -1010,20 +1026,6 @@ proc cljSwap*(a: CljVal, f: CljVal, args: seq[CljVal] = @[]): CljVal =
 proc cljAgent*(v: CljVal): CljVal =
   result = CljVal(kind: ckAgent, agentVal: v, agentBusy: false)
   initLock(result.agentLock)
-
-proc processAgentActions(agent: CljVal) =
-  withLock agent.agentLock:
-    while agent.agentQueue.len > 0:
-      let action = agent.agentQueue[0]
-      agent.agentQueue.delete(0)
-      var fargs = @[agent.agentVal]
-      fargs.add(action.args)
-      if action.fn.kind == ckFn:
-        agent.agentVal = action.fn.fnProc(fargs)
-      elif action.fn.kind == ckList:
-        # fn form: (fn [params] body) — use interpreter
-        discard
-    agent.agentBusy = false
 
 proc cljAgentSend*(agent: CljVal, f: CljVal, args: seq[CljVal] = @[]): CljVal =
   if agent.kind != ckAgent:
