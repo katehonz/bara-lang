@@ -61,8 +61,8 @@
 - [x] `type`, `instance?`, `satisfies?`
 
 ## Phase 7: Project Compilation
-- [ ] Compile entire projects (not just single files)
-- [ ] Namespace system (`ns`, `require`, `use`)
+- [x] Compile entire projects (not just single files)
+- [x] Namespace system (`ns`, `(:require [lib :as alias])`)
 - [ ] Module caching for faster REPL startup
 - [ ] Dependency resolution
 
