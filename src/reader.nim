@@ -44,7 +44,22 @@ proc readNumberOrSym(s: string, i: var int): string =
   var start = i
   # handle negative sign or standalone operators
   if s[i] == '-' or s[i] == '+':
-    if i + 1 < s.len and s[i+1] in Digits:
+    # Check for negative float without leading zero: -.5
+    if i + 2 < s.len and s[i+1] == '.' and s[i+2] in Digits:
+      inc i  # skip sign
+      inc i  # skip dot
+      while i < s.len and s[i] in Digits:
+        inc i
+      # Handle scientific notation: -.5e-3
+      if i < s.len and (s[i] == 'e' or s[i] == 'E'):
+        inc i
+        if i < s.len and (s[i] == '-' or s[i] == '+'):
+          inc i
+        if i < s.len and s[i] in Digits:
+          while i < s.len and s[i] in Digits:
+            inc i
+      return s[start..<i]
+    elif i + 1 < s.len and s[i+1] in Digits:
       inc i
       while i < s.len and s[i] in Digits:
         inc i
@@ -52,6 +67,14 @@ proc readNumberOrSym(s: string, i: var int): string =
         inc i
         while i < s.len and s[i] in Digits:
           inc i
+      # Handle scientific notation: 1e5, -1.5e-3
+      if i < s.len and (s[i] == 'e' or s[i] == 'E'):
+        inc i
+        if i < s.len and (s[i] == '-' or s[i] == '+'):
+          inc i
+        if i < s.len and s[i] in Digits:
+          while i < s.len and s[i] in Digits:
+            inc i
       return s[start..<i]
     else:
       # it's a symbol like - or +
@@ -59,13 +82,22 @@ proc readNumberOrSym(s: string, i: var int): string =
       while i < s.len and isSymChar(s[i]):
         inc i
       return s[start..<i]
-  elif s[i] in Digits:
+  elif s[i] in Digits or (s[i] == '.' and i + 1 < s.len and s[i+1] in Digits):
+    if s[i] == '.':
+      inc i  # skip leading dot
     while i < s.len and s[i] in Digits:
       inc i
     if i < s.len and s[i] == '.':
       inc i
       while i < s.len and s[i] in Digits:
         inc i
+    if i < s.len and (s[i] == 'e' or s[i] == 'E'):
+      inc i
+      if i < s.len and (s[i] == '-' or s[i] == '+'):
+        inc i
+      if i < s.len and s[i] in Digits:
+        while i < s.len and s[i] in Digits:
+          inc i
     return s[start..<i]
   else:
     while i < s.len and isSymChar(s[i]):
@@ -95,21 +127,39 @@ proc readAtom(s: string, i: var int): CljVal =
       isNumber = false
     else:
       startIdx = 1
+  var sawExp = false
   for j in startIdx..<tok.len:
     if tok[j] == '.':
       if isFloat:
         isNumber = false
         break
       isFloat = true
+    elif tok[j] == 'e' or tok[j] == 'E':
+      if sawExp:
+        isNumber = false
+        break
+      sawExp = true
+      isFloat = true
+      if j + 1 < tok.len and (tok[j+1] == '-' or tok[j+1] == '+'):
+        discard  # skip exponent sign
     elif tok[j] notin Digits:
+      if sawExp and (tok[j] == '-' or tok[j] == '+'):
+        if j > 0 and (tok[j-1] == 'e' or tok[j-1] == 'E'):
+          continue
       isNumber = false
       break
   
   if isNumber and tok.len > startIdx:
-    if isFloat:
-      return cljFloat(parseFloat(tok))
-    else:
-      return cljInt(parseInt(tok).int64)
+    var hasDigit = false
+    for j in startIdx..<tok.len:
+      if tok[j] in Digits:
+        hasDigit = true
+        break
+    if hasDigit:
+      if isFloat:
+        return cljFloat(parseFloat(tok))
+      else:
+        return cljInt(parseInt(tok).int64)
   
   # symbol
   return cljSymbol(tok)

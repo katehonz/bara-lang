@@ -67,6 +67,14 @@ proc cljReprLocal(v: CljVal): string =
     for i in 0..<v.mapKeys.len:
       parts.add(cljReprLocal(v.mapKeys[i]) & " " & cljReprLocal(v.mapVals[i]))
     result = "{" & parts.join(", ") & "}"
+  of ckSet:
+    var parts: seq[string] = @[]
+    for item in v.setItems: parts.add(cljReprLocal(item))
+    result = "#{" & parts.join(" ") & "}"
+  of ckFn: result = "#<fn:" & v.fnName & ">"
+  of ckAtom: result = "(atom " & cljReprLocal(v.atomVal) & ")"
+  of ckTransient: result = "#<transient>"
+  of ckAgent: result = "(agent " & cljReprLocal(v.agentVal) & ")"
 
 proc buildProgram(state: ReplState, form: CljVal, isDef: bool): string =
   var allForms = state.defs
@@ -268,6 +276,8 @@ proc runHumanRepl*(state: var ReplState) =
       echo ":clear       Clear all definitions"
       echo ":ns          Show current namespace"
       echo ":ai <desc>   Ask AI to generate Clojure code"
+      echo ":optimize <code>  Ask AI to suggest optimizations"
+      echo ":debug <expr>     Ask AI to debug an expression"
     of ":defs":
       for d in state.defs:
         if d.kind == ckList and d.items.len > 1 and d.items[1].kind == ckSymbol:
@@ -287,6 +297,36 @@ proc runHumanRepl*(state: var ReplState) =
         else:
           echo "🤖 Thinking..."
           let aiRes = ai_assist.generateCode(description)
+          echo ai_assist.formatSuggestion(aiRes)
+      elif cmd.startsWith(":optimize "):
+        let code = cmd[10..^1].strip()
+        if code.len == 0:
+          echo "Usage: :optimize <code>"
+        elif not ai_assist.hasAiConfig():
+          echo "No AI API key configured."
+        else:
+          echo "🤖 Analyzing for optimizations..."
+          let aiRes = ai_assist.optimizeCode(code)
+          echo ai_assist.formatSuggestion(aiRes)
+      elif cmd.startsWith(":debug "):
+        let expr = cmd[7..^1].strip()
+        if expr.len == 0:
+          echo "Usage: :debug <expression>"
+        elif not ai_assist.hasAiConfig():
+          echo "No AI API key configured."
+        else:
+          echo "🤖 Debugging..."
+          var evalRes: CljVal
+          try:
+            let res = eval.eval(expr, state.evalEnv)
+            if not res.ok:
+              evalRes = cljString("Error: " & res.error)
+            else:
+              evalRes = res.value
+          except CatchableError as e:
+            evalRes = cljString("Error: " & e.msg)
+          let resultStr = if evalRes.kind == ckString: evalRes.strVal else: cljReprLocal(evalRes)
+          let aiRes = ai_assist.debugCode(expr, resultStr)
           echo ai_assist.formatSuggestion(aiRes)
       else:
         let res = evalForm(state, cmd)
@@ -385,6 +425,51 @@ proc runJsonRepl*(state: var ReplState) =
       state.defs = @[]
       var clearRes = %*{ "status": "ok", "cleared": true }
       echo $clearRes
+
+    of "ai-generate":
+      let description = req.getOrDefault("description").getStr("")
+      if description.len == 0:
+        echo $(%*{ "status": "error", "error": { "type": "repl/missing-description", "message": "Missing :description field" } })
+      elif not ai_assist.hasAiConfig():
+        echo $(%*{ "status": "error", "error": { "type": "repl/no-ai-config", "message": "No AI API key configured" } })
+      else:
+        let aiRes = ai_assist.generateCode(description)
+        if aiRes.ok:
+          echo $(%*{ "status": "ok", "code": %aiRes.suggestion })
+        else:
+          echo $(%*{ "status": "error", "error": { "type": "repl/ai-error", "message": %aiRes.suggestion } })
+
+    of "ai-optimize":
+      let code = req.getOrDefault("code").getStr("")
+      if code.len == 0:
+        echo $(%*{ "status": "error", "error": { "type": "repl/missing-code", "message": "Missing :code field" } })
+      elif not ai_assist.hasAiConfig():
+        echo $(%*{ "status": "error", "error": { "type": "repl/no-ai-config", "message": "No AI API key configured" } })
+      else:
+        let aiRes = ai_assist.optimizeCode(code)
+        if aiRes.ok:
+          echo $(%*{ "status": "ok", "suggestion": %aiRes.suggestion })
+        else:
+          echo $(%*{ "status": "error", "error": { "type": "repl/ai-error", "message": %aiRes.suggestion } })
+
+    of "ai-debug":
+      let expr = req.getOrDefault("expression").getStr("")
+      if expr.len == 0:
+        echo $(%*{ "status": "error", "error": { "type": "repl/missing-expression", "message": "Missing :expression field" } })
+      elif not ai_assist.hasAiConfig():
+        echo $(%*{ "status": "error", "error": { "type": "repl/no-ai-config", "message": "No AI API key configured" } })
+      else:
+        var resultStr = ""
+        try:
+          let evalRes = eval.eval(expr, state.evalEnv)
+          resultStr = if evalRes.ok: cljReprLocal(evalRes.value) else: "Error: " & evalRes.error
+        except CatchableError as e:
+          resultStr = "Error: " & e.msg
+        let aiRes = ai_assist.debugCode(expr, resultStr)
+        if aiRes.ok:
+          echo $(%*{ "status": "ok", "analysis": %aiRes.suggestion, "result": %resultStr })
+        else:
+          echo $(%*{ "status": "error", "error": { "type": "repl/ai-error", "message": %aiRes.suggestion } })
 
     of "quit":
       var quitRes = %*{ "status": "ok", "bye": true }

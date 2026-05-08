@@ -4,9 +4,10 @@ import sequtils, strutils
 type
   CljKind* = enum
     ckNil, ckBool, ckInt, ckFloat, ckString, ckKeyword, ckSymbol,
-    ckList, ckVector, ckMap
+    ckList, ckVector, ckMap, ckSet, ckFn, ckAtom, ckTransient, ckAgent
 
   CljVal* = ref object
+    meta*: CljVal
     case kind*: CljKind
     of ckNil: discard
     of ckBool: boolVal*: bool
@@ -19,6 +20,15 @@ type
     of ckMap:
       mapKeys*: seq[CljVal]
       mapVals*: seq[CljVal]
+    of ckSet: setItems*: seq[CljVal]
+    of ckFn:
+      fnName*: string
+      fnBody*: seq[CljVal]
+    of ckAtom: atomVal*: CljVal
+    of ckTransient:
+      transKind*: CljKind
+      transVec*: seq[CljVal]
+    of ckAgent: agentVal*: CljVal
 
 proc cljNil*(): CljVal = CljVal(kind: ckNil)
 proc cljBool*(v: bool): CljVal = CljVal(kind: ckBool, boolVal: v)
@@ -32,6 +42,12 @@ proc cljVector*(items: seq[CljVal]): CljVal = CljVal(kind: ckVector, items: item
 
 proc cljMap*(keys: seq[CljVal], vals: seq[CljVal]): CljVal =
   CljVal(kind: ckMap, mapKeys: keys, mapVals: vals)
+
+proc cljSet*(items: seq[CljVal]): CljVal = CljVal(kind: ckSet, setItems: items)
+proc cljFn*(name: string, body: seq[CljVal]): CljVal = CljVal(kind: ckFn, fnName: name, fnBody: body)
+proc cljAtom*(val: CljVal): CljVal = CljVal(kind: ckAtom, atomVal: val)
+proc cljTransient*(kind: CljKind): CljVal = CljVal(kind: ckTransient, transKind: kind)
+proc cljAgent*(val: CljVal): CljVal = CljVal(kind: ckAgent, agentVal: val)
 
 proc cljMapFromPairs*(pairs: seq[(CljVal, CljVal)]): CljVal =
   var ks: seq[CljVal] = @[]
@@ -58,3 +74,8 @@ proc `$`*(v: CljVal): string =
     for i in 0..<v.mapKeys.len:
       parts.add($v.mapKeys[i] & " " & $v.mapVals[i])
     "{" & parts.join(", ") & "}"
+  of ckSet: "#{" & v.setItems.mapIt($it).join(" ") & "}"
+  of ckFn: "#<fn:" & v.fnName & ">"
+  of ckAtom: "(atom " & $v.atomVal & ")"
+  of ckTransient: "#<transient:" & $v.transKind & ">"
+  of ckAgent: "(agent " & $v.agentVal & ")"

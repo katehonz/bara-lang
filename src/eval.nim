@@ -1,7 +1,7 @@
 # Tree-walking interpreter for fast REPL evaluation
 # Handles common cases without spawning nim c
 import strutils, sequtils, tables, algorithm, times, deques
-import types, reader
+import types, reader, ai_assist
 
 var agentRegistry* = initTable[string, CljVal]()
 var agentCounter*: int64 = 0
@@ -71,6 +71,11 @@ proc cljReprLocal(v: CljVal): string =
     for i in 0..<v.mapKeys.len:
       parts.add(cljReprLocal(v.mapKeys[i]) & " " & cljReprLocal(v.mapVals[i]))
     "{" & parts.join(", ") & "}"
+  of ckSet: "#{" & v.setItems.mapIt(cljReprLocal(it)).join(" ") & "}"
+  of ckFn: "#<fn:" & v.fnName & ">"
+  of ckAtom: "(atom " & cljReprLocal(v.atomVal) & ")"
+  of ckTransient: "#<transient>"
+  of ckAgent: "(agent " & cljReprLocal(v.agentVal) & ")"
 
 proc evalAst*(form: CljVal, env: Env): EvalResult
 
@@ -222,6 +227,26 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
         if isTruthy:
           return EvalResult(ok: true, value: res.value)
       return EvalResult(ok: true, value: cljNil())
+
+    of "ai/debug", "ai.debug":
+      if items.len < 2:
+        return EvalResult(ok: false, error: "ai/debug requires an expression")
+      if not ai_assist.hasAiConfig():
+        return EvalResult(ok: false, error: "No AI API key configured.")
+      var exprStr = cljReprLocal(items[1])
+      var evalRes: EvalResult
+      try:
+        evalRes = evalAst(items[1], env)
+      except CatchableError as e:
+        return EvalResult(ok: false, error: "ai/debug: evaluation failed: " & e.msg)
+      let resultStr = if evalRes.ok:
+        if evalRes.value.kind == ckString: evalRes.value.strVal else: cljReprLocal(evalRes.value)
+      else:
+        "Error: " & evalRes.error
+      let aiRes = ai_assist.debugCode(exprStr, resultStr)
+      if not aiRes.ok:
+        return EvalResult(ok: false, error: aiRes.suggestion)
+      return EvalResult(ok: true, value: cljString(aiRes.suggestion))
 
     else:
       discard
@@ -853,6 +878,11 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
         of ckList: "list"
         of ckVector: "vector"
         of ckMap: "map"
+        of ckSet: "set"
+        of ckFn: "fn"
+        of ckAtom: "atom"
+        of ckTransient: "transient"
+        of ckAgent: "agent"
       return EvalResult(ok: true, value: cljKeyword(typeName))
 
     of "not":
@@ -1020,6 +1050,11 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
           of ckList: "list"
           of ckVector: "vector"
           of ckMap: "map"
+          of ckSet: "set"
+          of ckFn: "fn"
+          of ckAtom: "atom"
+          of ckTransient: "transient"
+          of ckAgent: "agent"
           of ckNil: "nil"
         return EvalResult(ok: true, value: cljBool(args[0].kwName == typeName))
       return EvalResult(ok: true, value: cljBool(false))
@@ -1145,6 +1180,26 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
         lastVal = res.value
       return EvalResult(ok: true, value: lastVal)
 
+    of "ai/generate", "ai.generate":
+      atLeast(1)
+      let description = if args[0].kind == ckString: args[0].strVal else: cljReprLocal(args[0])
+      if not ai_assist.hasAiConfig():
+        return EvalResult(ok: false, error: "No AI API key configured. Set DEEPSEEK_API_KEY, OPENAI_API_KEY, or MIMO_API_KEY.")
+      let aiRes = ai_assist.generateCode(description)
+      if not aiRes.ok:
+        return EvalResult(ok: false, error: aiRes.suggestion)
+      return EvalResult(ok: true, value: cljString(aiRes.suggestion))
+
+    of "ai/optimize", "ai.optimize":
+      numArgs(1)
+      let code = if args[0].kind == ckString: args[0].strVal else: cljReprLocal(args[0])
+      if not ai_assist.hasAiConfig():
+        return EvalResult(ok: false, error: "No AI API key configured.")
+      let aiRes = ai_assist.optimizeCode(code)
+      if not aiRes.ok:
+        return EvalResult(ok: false, error: aiRes.suggestion)
+      return EvalResult(ok: true, value: cljString(aiRes.suggestion))
+
     else:
       return EvalResult(ok: false, error: "Unknown function: " & name & " (use compile mode for full runtime)")
 
@@ -1198,6 +1253,21 @@ proc evalAst*(form: CljVal, env: Env): EvalResult =
     return EvalResult(ok: true, value: cljMap(keys, vals))
   of ckList:
     return evalList(form.items, env)
+  of ckSet:
+    var items: seq[CljVal] = @[]
+    for item in form.setItems:
+      let res = evalAst(item, env)
+      if not res.ok: return res
+      items.add(res.value)
+    return EvalResult(ok: true, value: cljSet(items))
+  of ckFn:
+    return EvalResult(ok: true, value: form)
+  of ckAtom:
+    return EvalResult(ok: true, value: form)
+  of ckTransient:
+    return EvalResult(ok: true, value: form)
+  of ckAgent:
+    return EvalResult(ok: true, value: form)
 
 proc eval*(formStr: string, env: Env): EvalResult =
   let parsed = reader.read(formStr)
