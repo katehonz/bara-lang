@@ -65,7 +65,7 @@
 - [x] Compile entire projects (not just single files)
 - [x] Namespace system (`ns`, `(:require [lib :as alias])`)
 - [x] Module caching for faster REPL startup
-- [ ] Dependency resolution (deps.edn, Git deps)
+- [x] Dependency resolution (deps.edn, Git deps to .deps/)
 
 ## Phase 8: Self-Hosted REPL
 - [ ] Compile forms in memory (no temp files)

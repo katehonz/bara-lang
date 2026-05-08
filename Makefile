@@ -10,6 +10,7 @@ test:
 	nim c -r tests/test_emitter.nim
 	nim c -r tests/test_pvec.nim
 	nim c -r tests/test_pmap.nim
+	nim c -r tests/test_deps.nim
 
 test-reader:
 	nim c -r tests/test_reader.nim
@@ -33,3 +34,4 @@ clean:
 	find . -name "*_generated" -delete
 	find . -name "test_reader" -delete
 	find . -name "test_emitter" -delete
+	find . -name "test_deps" -delete
