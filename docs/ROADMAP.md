@@ -50,14 +50,15 @@
 - [x] Persistent Set — backed by HAMT map, `conj`/`disj`/`contains?`/`get`
 - [x] `conj`, `assoc`, `dissoc`, `get`, `get-in`
 - [x] `nth`, `first`, `rest`, `last`, `count` on persistent collections
-- [ ] Transients for batch mutations
+- [x] Transients for batch mutations
+- [x] `conj!`, `assoc!`, `persistent!`
 
-## Phase 6: Clojure Core Library
+## Phase 6: Clojure Core Library ✅ (Complete)
 - [x] `range` (0/1/2/3 args), `repeat`, `cycle`, `iterate`
 - [x] `take`, `drop`, `partition`, `interleave`, `concat`
 - [x] `str`, `pr-str`, `println`, `prn`
 - [x] `slurp`, `spit`, `read-line`
-- [ ] `meta`, `with-meta`, `vary-meta`
+- [x] `meta`, `with-meta`, `vary-meta`
 - [x] `type`, `instance?`, `satisfies?`
 
 ## Phase 7: Project Compilation

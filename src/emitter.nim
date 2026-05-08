@@ -132,6 +132,13 @@ proc runtimeName(op: string): string =
   of "iterate": "cljIterate"
   of "interleave": "cljInterleave"
   of "quot": "cljQuot"
+  of "instance?": "cljInstanceP"
+  of "meta": "cljMeta"
+  of "with-meta": "cljWithMeta"
+  of "transient": "cljTransient"
+  of "persistent!": "cljPersistent"
+  of "conj!": "cljConjB"
+  of "assoc!": "cljAssocB"
   else: ""
 
 proc emitArgs(args: seq[CljVal]): string =
