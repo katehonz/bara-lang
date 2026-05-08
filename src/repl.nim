@@ -1,5 +1,5 @@
 # AI-First REPL for Clojure/Nim
-import os, osproc, strutils, json, times
+import os, osproc, strutils, json, times, net
 import reader, emitter, types, macros
 
 type
@@ -227,7 +227,32 @@ proc runJsonRepl*(state: var ReplState) =
       stdout.flushFile()
       continue
 
-    let op = req.getOrDefault("op").getStr("eval")
+    var op = req.getOrDefault("op").getStr("")
+
+    # Tool-call format: {"tool":"cljnim/eval","args":{"form":"..."}}
+    if req.hasKey("tool"):
+      let tool = req["tool"].getStr("")
+      if tool == "cljnim/eval":
+        let args = req.getOrDefault("args")
+        if args.kind == JObject and args.hasKey("form"):
+          let form = args["form"].getStr("")
+          if form.len > 0:
+            let res = evalForm(state, form)
+            if req.hasKey("request-id"):
+              res["request-id"] = req["request-id"]
+            res["tool"] = %tool
+            echo $res
+            stdout.flushFile()
+            continue
+      var err = %*{
+        "status": "error",
+        "error": { "type": "repl/invalid-tool-call", "message": "Invalid tool call: " & tool }
+      }
+      echo $err
+      stdout.flushFile()
+      continue
+
+    if op.len == 0: op = "eval"
 
     case op
     of "eval":
@@ -282,3 +307,58 @@ proc runJsonRepl*(state: var ReplState) =
       echo $unkRes
 
     stdout.flushFile()
+
+proc handleClient(state: var ReplState, client: Socket) =
+  var readyMsg = $(%*{ "status": "ready", "ns": state.ns, "mode": "nrepl" }) & "\n"
+  client.send(readyMsg)
+
+  var buf = ""
+  while true:
+    try:
+      var line = ""
+      client.readLine(line)
+      if line.len == 0:
+        break
+      let req = parseJson(line)
+      let op = req.getOrDefault("op").getStr("eval")
+      case op
+      of "eval":
+        let form = req.getOrDefault("form").getStr("")
+        if form.len > 0:
+          let res = evalForm(state, form)
+          client.send($res & "\n")
+      of "get-defs":
+        var defs: seq[string] = @[]
+        for d in state.defs:
+          if d.kind == ckList and d.items.len > 1 and d.items[1].kind == ckSymbol:
+            defs.add(d.items[1].symName)
+        var defsRes = %*{ "status": "ok", "defs": defs, "ns": state.ns }
+        client.send($defsRes & "\n")
+      of "clear":
+        state.defs = @[]
+        client.send($(%*{ "status": "ok", "cleared": true }) & "\n")
+      of "quit":
+        client.send($(%*{ "status": "ok", "bye": true }) & "\n")
+        break
+      else:
+        client.send($(%*{ "status": "error", "error": { "type": "repl/unknown-op", "message": "Unknown op: " & op } }) & "\n")
+    except EOFError:
+      break
+    except:
+      client.send($(%*{ "status": "error", "error": { "type": "repl/protocol-error", "message": "Protocol error" } }) & "\n")
+      break
+  client.close()
+
+proc runTcpRepl*(state: var ReplState, port: int) =
+  var server = newSocket()
+  server.setSockOpt(OptReuseAddr, true)
+  server.bindAddr(Port(port))
+  server.listen()
+  stderr.writeLine("nREPL listening on port " & $port)
+
+  while true:
+    var client = newSocket()
+    server.accept(client)
+    stderr.writeLine("Client connected")
+    var clientState = state  # copy
+    handleClient(clientState, client)
