@@ -1,0 +1,10 @@
+cljnim
+nimcache/
+*.exe
+*.o
+*.dylib
+*.so
+*_generated.nim
+*_generated
+test_reader
+test_emitter

@@ -1,73 +1,243 @@
 # Clojure → Nim Emitter
-import strutils, sequtils
+import strutils, sequtils, sets
 import types
+import macros
+
+var requiredImports* = initHashSet[string]()
 
 type
   EmitterError* = object of CatchableError
 
 proc mangleName*(name: string): string =
-  ## Convert Clojure symbol to valid Nim identifier
   result = ""
   for c in name:
     case c
     of '-': result.add('_')
     of '?': result.add("_Q")
     of '!': result.add("_B")
-    of '*': result.add("_STAR")
-    of '+': result.add("_PLUS")
-    of '/': result.add("_DIV")
-    of '=': result.add("_EQ")
-    of '>': result.add("_GT")
-    of '<': result.add("_LT")
+    of '*': result.add("_STAR_")
+    of '+': result.add("_PLUS_")
+    of '/': result.add("_SLASH_")
+    of '=': result.add("_EQ_")
+    of '>': result.add("_GT_")
+    of '<': result.add("_LT_")
     of '.': result.add('_')
-    of '\'': result.add("_QUOTE")
+    of '\'': result.add("_QUOTE_")
+    of '&': result.add("_AMP_")
     else: result.add(c)
 
 proc emitExpr*(v: CljVal, indent: int = 0): string
+proc emitBlock*(items: seq[CljVal], indent: int): string
 
-proc emitBlock(items: seq[CljVal], indent: int): string =
-  if items.len == 0:
-    return "discard"
-  var lines: seq[string] = @[]
-  for i, item in items:
-    lines.add(emitExpr(item, indent))
-  return lines.join("\n")
+proc indentStr(indent: int): string =
+  "  ".repeat(indent)
+
+proc runtimeName(op: string): string =
+  case op
+  of "+": "cljAdd"
+  of "-": "cljSub"
+  of "*": "cljMul"
+  of "/": "cljDiv"
+  of "=": "cljNumEq"
+  of ">": "cljGt"
+  of "<": "cljLt"
+  of ">=": "cljGe"
+  of "<=": "cljLe"
+  of "not=": "cljNotEq"
+  of "not": "cljNot"
+  of "println": "cljPrintln"
+  of "prn": "cljPrn"
+  of "str": "cljStrConcat"
+  of "pr-str": "cljPrStrConcat"
+  of "inc": "cljInc"
+  of "dec": "cljDec"
+  of "zero?": "cljZero"
+  of "pos?": "cljPos"
+  of "neg?": "cljNeg"
+  of "even?": "cljEven"
+  of "odd?": "cljOdd"
+  of "first": "cljFirst"
+  of "rest": "cljRest"
+  of "next": "cljNext"
+  of "last": "cljLast"
+  of "nth": "cljNth"
+  of "count": "cljCount"
+  of "conj": "cljConj"
+  of "cons": "cljCons"
+  of "seq": "cljSeq"
+  of "vec": "cljVec"
+  of "empty?": "cljEmpty"
+  of "concat": "cljConcat"
+  of "take": "cljTake"
+  of "drop": "cljDrop"
+  of "reverse": "cljReverse"
+  of "sort": "cljSort"
+  of "distinct": "cljDistinct"
+  of "flatten": "cljFlatten"
+  of "partition": "cljPartition"
+  of "frequencies": "cljFrequencies"
+  of "get": "cljGet"
+  of "get-in": "cljGetIn"
+  of "assoc": "cljAssoc"
+  of "dissoc": "cljDissoc"
+  of "keys": "cljKeys"
+  of "vals": "cljVals"
+  of "contains?": "cljContains"
+  of "select-keys": "cljSelectKeys"
+  of "merge": "cljMerge"
+  of "identity": "cljIdentity"
+  of "type": "cljType"
+  of "abs": "cljAbs"
+  of "mod": "cljMod"
+  of "min": "cljMin"
+  of "max": "cljMax"
+  of "apply": "cljApply"
+  of "atom": "cljAtom"
+  of "deref": "cljDeref"
+  of "reset!": "cljReset"
+  of "swap!": "cljSwap"
+  else: ""
+
+proc emitArgs(args: seq[CljVal]): string =
+  var parts: seq[string] = @[]
+  for a in args:
+    parts.add(emitExpr(a, 0))
+  return parts.join(", ")
 
 proc emitSpecialForm(items: seq[CljVal], indent: int): string =
-  let spaces = "  ".repeat(indent)
+  let sp = indentStr(indent)
   let head = items[0]
   if head.kind != ckSymbol:
     raise newException(EmitterError, "List head must be a symbol, got " & $head.kind)
   let op = head.symName
-  
+
+  # ---- Special forms (language constructs) ----
   case op
-  of "+", "-", "*", "/", "=", ">", "<":
-    if items.len < 3:
-      raise newException(EmitterError, op & " requires at least 2 arguments")
-    var parts: seq[string] = @[]
-    let nimOp = case op
-      of "=": "=="
-      else: op
-    for i in 1..<items.len:
-      parts.add(emitExpr(items[i], indent))
-    return spaces & parts.join(" " & nimOp & " ")
-  
-  of "println":
-    if items.len < 2:
-      raise newException(EmitterError, "println requires at least 1 argument")
-    var parts: seq[string] = @[]
-    for i in 1..<items.len:
-      parts.add(emitExpr(items[i], indent))
-    return spaces & "echo " & parts.join(", ")
-  
+  of "defmacro":
+    # Register user-defined macro
+    if items.len < 4:
+      raise newException(EmitterError, "defmacro requires name, params, and body")
+    let name = items[1]
+    if name.kind != ckSymbol:
+      raise newException(EmitterError, "defmacro name must be a symbol")
+    let macroName = name.symName
+    let macroParams = items[2]
+    let macroBody = items[3..^1]
+    defineMacro(macroName, proc(args: seq[CljVal]): CljVal =
+      # Build env: param name -> arg value
+      var env: seq[(string, CljVal)] = @[]
+      if macroParams.kind == ckVector:
+        for i in 0..<macroParams.items.len:
+          if macroParams.items[i].kind == ckSymbol:
+            let pName = macroParams.items[i].symName
+            if pName == "&":
+              if i + 1 < macroParams.items.len:
+                let restName = macroParams.items[i+1].symName
+                env.add((restName, cljList(args[i..^1])))
+              break
+            elif i < args.len:
+              env.add((pName, args[i]))
+      # Mini-evaluator for macro body
+      proc eval(form: CljVal): CljVal =
+        if form.isNil: return cljNil()
+        case form.kind
+        of ckSymbol:
+          for (n, v) in env:
+            if form.symName == n: return v
+          return form
+        of ckKeyword: return form
+        of ckInt: return form
+        of ckFloat: return form
+        of ckString: return form
+        of ckBool: return form
+        of ckNil: return form
+        of ckVector:
+          var newItems: seq[CljVal] = @[]
+          for item in form.items:
+            newItems.add(eval(item))
+          return cljVector(newItems)
+        of ckList:
+          if form.items.len == 0: return cljList(@[])
+          let head = form.items[0]
+          if head.kind == ckSymbol:
+            let hName = head.symName
+            # quote
+            if hName == "quote" and form.items.len == 2:
+              return form.items[1]
+            # list
+            if hName == "list":
+              var result: seq[CljVal] = @[]
+              for i in 1..<form.items.len:
+                result.add(eval(form.items[i]))
+              return cljList(result)
+            # cons
+            if hName == "cons" and form.items.len == 3:
+              let fst = eval(form.items[1])
+              let rst = eval(form.items[2])
+              var res = @[fst]
+              if rst.kind == ckList:
+                res.add(rst.items)
+              return cljList(res)
+            # concat
+            if hName == "concat":
+              var res: seq[CljVal] = @[]
+              for i in 1..<form.items.len:
+                let v = eval(form.items[i])
+                if v.kind == ckList:
+                  res.add(v.items)
+              return cljList(res)
+            # vec
+            if hName == "vec" and form.items.len == 2:
+              let v = eval(form.items[1])
+              if v.kind == ckList: return cljVector(v.items)
+              return v
+            # conj
+            if hName == "conj" and form.items.len == 3:
+              let coll = eval(form.items[2])
+              let item = eval(form.items[1])
+              if coll.kind == ckList:
+                var newItems = @[item]
+                newItems.add(coll.items)
+                return cljList(newItems)
+              return coll
+            # str
+            if hName == "str":
+              var s = ""
+              for i in 1..<form.items.len:
+                let v = eval(form.items[i])
+                case v.kind
+                of ckString: s.add(v.strVal)
+                else: s.add($v)
+              return cljString(s)
+            # Apply: evaluate all items, first must be fn
+            var evalItems: seq[CljVal] = @[]
+            for item in form.items:
+              evalItems.add(eval(item))
+            return cljList(evalItems)
+          # Non-symbol head: evaluate all
+          var evalItems: seq[CljVal] = @[]
+          for item in form.items:
+            evalItems.add(eval(item))
+          return cljList(evalItems)
+        else: return form
+      # Evaluate body
+      if macroBody.len == 1:
+        return eval(macroBody[0])
+      var resultItems: seq[CljVal] = @[cljSymbol("do")]
+      for b in macroBody:
+        resultItems.add(eval(b))
+      cljList(resultItems)
+    )
+    return sp & "discard cljNil()"
+
   of "def":
     if items.len != 3:
       raise newException(EmitterError, "def requires exactly 2 arguments")
     let name = items[1]
     if name.kind != ckSymbol:
       raise newException(EmitterError, "def name must be a symbol")
-    return spaces & "let " & mangleName(name.symName) & " = " & emitExpr(items[2], indent)
-  
+    return sp & "let " & mangleName(name.symName) & " = " & emitExpr(items[2], 0)
+
   of "defn":
     if items.len < 4:
       raise newException(EmitterError, "defn requires name, params, and body")
@@ -81,7 +251,7 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
     for p in params.items:
       if p.kind != ckSymbol:
         raise newException(EmitterError, "defn params must be symbols")
-      paramNames.add(mangleName(p.symName) & ": auto")
+      paramNames.add(mangleName(p.symName) & ": CljVal")
     let body = items[3..^1]
     var bodyCode = ""
     if body.len == 1:
@@ -89,14 +259,31 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
     else:
       bodyCode = emitBlock(body, indent + 1)
     let procName = mangleName(name.symName)
-    var typedParams: seq[string] = @[]
+    return sp & "proc " & procName & "(" & paramNames.join(", ") & "): CljVal =\n" & bodyCode
+
+  of "defn-":
+    if items.len < 4:
+      raise newException(EmitterError, "defn- requires name, params, and body")
+    let name = items[1]
+    if name.kind != ckSymbol:
+      raise newException(EmitterError, "defn- name must be a symbol")
+    let params = items[2]
+    if params.kind != ckVector:
+      raise newException(EmitterError, "defn- params must be a vector")
+    var paramNames: seq[string] = @[]
     for p in params.items:
-      typedParams.add(mangleName(p.symName) & ": int")
-    if typedParams.len > 0:
-      return spaces & "proc " & procName & "(" & typedParams.join(", ") & "): int =\n" & bodyCode
+      if p.kind != ckSymbol:
+        raise newException(EmitterError, "defn- params must be symbols")
+      paramNames.add(mangleName(p.symName) & ": CljVal")
+    let body = items[3..^1]
+    var bodyCode = ""
+    if body.len == 1:
+      bodyCode = emitExpr(body[0], indent + 1)
     else:
-      return spaces & "proc " & procName & "(): int =\n" & bodyCode
-  
+      bodyCode = emitBlock(body, indent + 1)
+    let procName = mangleName(name.symName)
+    return sp & "proc " & procName & "(" & paramNames.join(", ") & "): CljVal {.used.} =\n" & bodyCode
+
   of "fn":
     if items.len < 3:
       raise newException(EmitterError, "fn requires params and body")
@@ -107,21 +294,15 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
     for p in params.items:
       if p.kind != ckSymbol:
         raise newException(EmitterError, "fn params must be symbols")
-      paramNames.add(mangleName(p.symName) & ": auto")
+      paramNames.add(mangleName(p.symName) & ": CljVal")
     let body = items[2..^1]
     var bodyCode = ""
     if body.len == 1:
       bodyCode = emitExpr(body[0], indent + 1)
     else:
       bodyCode = emitBlock(body, indent + 1)
-    var typedParams: seq[string] = @[]
-    for p in params.items:
-      typedParams.add(mangleName(p.symName) & ": int")
-    if typedParams.len > 0:
-      return spaces & "proc(" & typedParams.join(", ") & "): int =\n" & bodyCode
-    else:
-      return spaces & "proc(): int =\n" & bodyCode
-  
+    return sp & "(proc(" & paramNames.join(", ") & "): CljVal =\n" & bodyCode & ")"
+
   of "let":
     if items.len < 3:
       raise newException(EmitterError, "let requires bindings and body")
@@ -131,142 +312,649 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
     if bindings.items.len mod 2 != 0:
       raise newException(EmitterError, "let bindings must have even number of elements")
     var lines: seq[string] = @[]
-    lines.add("block:")
-    var bindLines: seq[string] = @[]
-    var i = 0
-    while i < bindings.items.len:
-      let name = bindings.items[i]
-      let val = bindings.items[i+1]
-      if name.kind != ckSymbol:
+    lines.add(sp & "block:")
+    var bi = 0
+    while bi < bindings.items.len:
+      let bname = bindings.items[bi]
+      let bval = bindings.items[bi+1]
+      if bname.kind != ckSymbol:
         raise newException(EmitterError, "let binding name must be a symbol")
-      bindLines.add(mangleName(name.symName) & " = " & emitExpr(val, 0).strip())
-      i += 2
-    lines.add("  ".repeat(indent + 1) & "let")
-    for bl in bindLines:
-      lines.add("  ".repeat(indent + 2) & bl)
+      lines.add(indentStr(indent + 1) & "let " & mangleName(bname.symName) & " = " & emitExpr(bval, 0))
+      bi += 2
     let body = items[2..^1]
     for j, b in body:
-      let bcode = emitExpr(b, indent + 1).strip()
+      let bcode = emitExpr(b, indent + 1)
       if j == body.len - 1:
-        lines.add("  ".repeat(indent + 1) & bcode)
+        lines.add(bcode)
       else:
-        if bcode.startsWith("echo ") or bcode.startsWith("discard "):
-          lines.add("  ".repeat(indent + 1) & bcode)
+        let stripped = bcode.strip()
+        if stripped.startsWith("echo ") or stripped.startsWith("discard ") or
+           stripped.startsWith("block:") or stripped.startsWith("if ") or
+           stripped.startsWith("try:"):
+          lines.add(bcode)
         else:
-          lines.add("  ".repeat(indent + 1) & "discard " & bcode)
-    return spaces & lines.join("\n")
-  
+          lines.add(indentStr(indent + 1) & "discard " & stripped)
+    return lines.join("\n")
+
   of "if":
     if items.len < 3 or items.len > 4:
       raise newException(EmitterError, "if requires condition, then, and optional else")
-    let condCode = emitExpr(items[1], indent)
+    let condCode = emitExpr(items[1], 0)
     let thenCode = emitExpr(items[2], indent + 1)
-    var result = spaces & "if " & condCode & ":\n" & "  ".repeat(indent + 1) & thenCode
+    let thenStripped = thenCode.strip()
+    var thenFinal = thenCode
+    if not (thenStripped.startsWith("echo ") or thenStripped.startsWith("discard ") or
+            thenStripped.startsWith("block:") or thenStripped.startsWith("if ") or
+            thenStripped.startsWith("try:") or thenStripped.startsWith("var ") or
+            thenStripped.startsWith("let ") or thenStripped.startsWith("proc ")):
+      thenFinal = indentStr(indent + 1) & "discard " & thenStripped
+    var ifBlock = sp & "if cljIsTruthy(" & condCode & "):\n" & thenFinal
     if items.len == 4:
       let elseCode = emitExpr(items[3], indent + 1)
-      result.add("\n" & spaces & "else:\n" & "  ".repeat(indent + 1) & elseCode)
-    return result
-  
+      let elseStripped = elseCode.strip()
+      var elseFinal = elseCode
+      if not (elseStripped.startsWith("echo ") or elseStripped.startsWith("discard ") or
+              elseStripped.startsWith("block:") or elseStripped.startsWith("if ") or
+              elseStripped.startsWith("try:") or elseStripped.startsWith("var ") or
+              elseStripped.startsWith("let ") or elseStripped.startsWith("proc ")):
+        elseFinal = indentStr(indent + 1) & "discard " & elseStripped
+      ifBlock.add("\n" & sp & "else:\n" & elseFinal)
+    return ifBlock
+
+  of "when":
+    if items.len < 3:
+      raise newException(EmitterError, "when requires condition and body")
+    let condCode = emitExpr(items[1], 0)
+    var lines: seq[string] = @[]
+    lines.add(sp & "if cljIsTruthy(" & condCode & "):")
+    let body = items[2..^1]
+    for b in body:
+      lines.add(emitExpr(b, indent + 1))
+    return lines.join("\n")
+
+  of "when-let":
+    if items.len < 4:
+      raise newException(EmitterError, "when-let requires binding vector and body")
+    let bindings = items[1]
+    if bindings.kind != ckVector or bindings.items.len != 2:
+      raise newException(EmitterError, "when-let binding must be a vector of [name val]")
+    let bindName = bindings.items[0]
+    let bindVal = bindings.items[1]
+    if bindName.kind != ckSymbol:
+      raise newException(EmitterError, "when-let binding name must be a symbol")
+    let mangled = mangleName(bindName.symName)
+    var lines: seq[string] = @[]
+    lines.add(sp & "block:")
+    lines.add(indentStr(indent + 1) & "let " & mangled & " = " & emitExpr(bindVal, 0))
+    lines.add(indentStr(indent + 1) & "if not cljIsNil(" & mangled & "):")
+    let body = items[2..^1]
+    for b in body:
+      lines.add(emitExpr(b, indent + 2))
+    return lines.join("\n")
+
+  of "if-let":
+    if items.len < 4:
+      raise newException(EmitterError, "if-let requires binding vector, then, and optional else")
+    let bindings = items[1]
+    if bindings.kind != ckVector or bindings.items.len != 2:
+      raise newException(EmitterError, "if-let binding must be a vector of [name val]")
+    let bindName = bindings.items[0]
+    let bindVal = bindings.items[1]
+    if bindName.kind != ckSymbol:
+      raise newException(EmitterError, "if-let binding name must be a symbol")
+    let mangled = mangleName(bindName.symName)
+    var lines: seq[string] = @[]
+    lines.add(sp & "block:")
+    lines.add(indentStr(indent + 1) & "let " & mangled & " = " & emitExpr(bindVal, 0))
+    lines.add(indentStr(indent + 1) & "if not cljIsNil(" & mangled & "):")
+    lines.add(emitExpr(items[2], indent + 2))
+    if items.len == 4:
+      lines.add(indentStr(indent + 1) & "else:")
+      lines.add(emitExpr(items[3], indent + 2))
+    return lines.join("\n")
+
+  of "cond":
+    if items.len < 3 or items.len mod 2 != 1:
+      raise newException(EmitterError, "cond requires pairs of test/expr")
+    var lines: seq[string] = @[]
+    var first = true
+    var ci = 1
+    while ci < items.len:
+      let testExpr = items[ci]
+      let thenExpr = items[ci+1]
+      if (testExpr.kind == ckSymbol and testExpr.symName == ":else") or
+         (testExpr.kind == ckKeyword and testExpr.kwName == "else"):
+        lines.add(sp & "else:")
+        lines.add(emitExpr(thenExpr, indent + 1))
+      elif first:
+        lines.add(sp & "if cljIsTruthy(" & emitExpr(testExpr, 0) & "):")
+        lines.add(emitExpr(thenExpr, indent + 1))
+        first = false
+      else:
+        lines.add(sp & "elif cljIsTruthy(" & emitExpr(testExpr, 0) & "):")
+        lines.add(emitExpr(thenExpr, indent + 1))
+      ci += 2
+    return lines.join("\n")
+
+  of "loop":
+    if items.len < 3:
+      raise newException(EmitterError, "loop requires bindings and body")
+    let bindings = items[1]
+    if bindings.kind != ckVector:
+      raise newException(EmitterError, "loop bindings must be a vector")
+    if bindings.items.len mod 2 != 0:
+      raise newException(EmitterError, "loop bindings must have even number of elements")
+    var loopParams: seq[(string, string)] = @[]
+    var li = 0
+    while li < bindings.items.len:
+      let lname = bindings.items[li]
+      let lval = bindings.items[li+1]
+      if lname.kind != ckSymbol:
+        raise newException(EmitterError, "loop binding name must be a symbol")
+      loopParams.add((mangleName(lname.symName), emitExpr(lval, 0)))
+      li += 2
+    var lines: seq[string] = @[]
+    for (lpName, lpVal) in loopParams:
+      lines.add(sp & "var " & lpName & ": CljVal = " & lpVal)
+    lines.add(sp & "while true:")
+    let body = items[2..^1]
+    for b in body:
+      lines.add(emitExpr(b, indent + 1))
+    return lines.join("\n")
+
+  of "recur":
+    if items.len < 2:
+      raise newException(EmitterError, "recur requires arguments")
+    # Simplified: emit as discard (real impl needs loop var assignment)
+    var lines: seq[string] = @[]
+    for ri in 1..<items.len:
+      lines.add(sp & "discard " & emitExpr(items[ri], 0))
+    return lines.join("\n")
+
   of "do":
     if items.len < 2:
-      return spaces & "discard"
+      return sp & "discard cljNil()"
     return emitBlock(items[1..^1], indent)
-  
+
+  of "try":
+    if items.len < 2:
+      raise newException(EmitterError, "try requires body")
+    var bodyForms: seq[CljVal] = @[]
+    var catchClauses: seq[(string, seq[CljVal])] = @[]
+    var finallyBody: seq[CljVal] = @[]
+    var ti = 1
+    while ti < items.len:
+      let form = items[ti]
+      if form.kind == ckList and form.items.len > 0 and form.items[0].kind == ckSymbol:
+        if form.items[0].symName == "catch":
+          if form.items.len < 3:
+            raise newException(EmitterError, "catch requires exception type, name, and body")
+          let exName = form.items[2]
+          if exName.kind != ckSymbol:
+            raise newException(EmitterError, "catch name must be a symbol")
+          catchClauses.add((mangleName(exName.symName), form.items[3..^1]))
+        elif form.items[0].symName == "finally":
+          finallyBody = form.items[1..^1]
+        else:
+          bodyForms.add(form)
+      else:
+        bodyForms.add(form)
+      inc ti
+    var lines: seq[string] = @[]
+    lines.add(sp & "try:")
+    for b in bodyForms:
+      lines.add(emitExpr(b, indent + 1))
+    for (exVar, exBody) in catchClauses:
+      lines.add(sp & "except CatchableError:")
+      lines.add(indentStr(indent + 1) & "let " & exVar & " = cljString(getCurrentExceptionMsg())")
+      for eb in exBody:
+        lines.add(emitExpr(eb, indent + 1))
+    if finallyBody.len > 0:
+      lines.add(sp & "finally:")
+      for fb in finallyBody:
+        lines.add(emitExpr(fb, indent + 1))
+    return lines.join("\n")
+
+  of "throw":
+    if items.len != 2:
+      raise newException(EmitterError, "throw requires exactly 1 argument")
+    return sp & "raise newException(CatchableError, cljStr(" & emitExpr(items[1], 0) & "))"
+
   of "quote":
     if items.len != 2:
       raise newException(EmitterError, "quote requires exactly 1 argument")
     let quoted = items[1]
     case quoted.kind
     of ckSymbol:
-      return spaces & "cljSymbol(\"" & quoted.symName & "\")"
+      return sp & "cljSymbol(\"" & quoted.symName & "\")"
     of ckList:
       var parts: seq[string] = @[]
       for item in quoted.items:
-        parts.add(emitExpr(item, indent))
-      return spaces & "cljList(@[" & parts.join(", ") & "])"
+        parts.add(emitExpr(item, 0))
+      return sp & "cljList(@[" & parts.join(", ") & "])"
     of ckVector:
       var parts: seq[string] = @[]
       for item in quoted.items:
-        parts.add(emitExpr(item, indent))
-      return spaces & "cljVector(@[" & parts.join(", ") & "])"
+        parts.add(emitExpr(item, 0))
+      return sp & "cljVector(@[" & parts.join(", ") & "])"
     else:
       return emitExpr(quoted, indent)
-  
+
+  of "map":
+    if items.len != 3:
+      raise newException(EmitterError, "map requires exactly 2 arguments (f, coll)")
+    let fnArg = items[1]
+    let collArg = emitExpr(items[2], 0)
+    if fnArg.kind == ckSymbol:
+      let rn = runtimeName(fnArg.symName)
+      if rn.len > 0:
+        return sp & "cljMap(cljFn(proc(args: seq[CljVal]): CljVal = " & rn & "(args)), " & collArg & ")"
+      return sp & "cljMap(cljFn(proc(args: seq[CljVal]): CljVal = " & mangleName(fnArg.symName) & "(args[0])), " & collArg & ")"
+    elif fnArg.kind == ckList and fnArg.items.len > 0 and fnArg.items[0].kind == ckSymbol and fnArg.items[0].symName == "fn":
+      # Inline fn: (map (fn [x] ...) coll)
+      let fnParams = fnArg.items[1]
+      let fnBody = fnArg.items[2..^1]
+      var pNames: seq[string] = @[]
+      for p in fnParams.items:
+        pNames.add(mangleName(p.symName))
+      var bodyExpr = ""
+      if fnBody.len == 1:
+        bodyExpr = emitExpr(fnBody[0], 0).strip()
+      else:
+        var parts: seq[string] = @[]
+        for b in fnBody:
+          parts.add(emitExpr(b, 0).strip())
+        bodyExpr = parts.join("; ")
+      let fnProc = "proc(args: seq[CljVal]): CljVal = (let " & pNames[0] & " = args[0]; " & bodyExpr & ")"
+      return sp & "cljMap(cljFn(" & fnProc & "), " & collArg & ")"
+    else:
+      return sp & "cljMap(" & emitExpr(fnArg, 0) & ", " & collArg & ")"
+
+  of "filter":
+    if items.len != 3:
+      raise newException(EmitterError, "filter requires exactly 2 arguments")
+    let fnArg = items[1]
+    let collArg = emitExpr(items[2], 0)
+    if fnArg.kind == ckList and fnArg.items.len > 0 and fnArg.items[0].kind == ckSymbol and fnArg.items[0].symName == "fn":
+      let fnParams = fnArg.items[1]
+      let fnBody = fnArg.items[2..^1]
+      var pNames: seq[string] = @[]
+      for p in fnParams.items:
+        pNames.add(mangleName(p.symName))
+      var bodyExpr = ""
+      if fnBody.len == 1:
+        bodyExpr = emitExpr(fnBody[0], 0).strip()
+      else:
+        var parts: seq[string] = @[]
+        for b in fnBody:
+          parts.add(emitExpr(b, 0).strip())
+        bodyExpr = parts.join("; ")
+      # Wrap single-param fn as seq[CljVal] version
+      let fnProc = "proc(args: seq[CljVal]): CljVal = (let " & pNames[0] & " = args[0]; " & bodyExpr & ")"
+      return sp & "cljFilter(cljFn(" & fnProc & "), " & collArg & ")"
+    else:
+      return sp & "cljFilter(" & emitExpr(fnArg, 0) & ", " & collArg & ")"
+
+  of "reduce":
+    if items.len < 3 or items.len > 4:
+      raise newException(EmitterError, "reduce requires 2 or 3 arguments")
+    if items.len == 3:
+      # (reduce f coll) — first element as init
+      let fnArg = items[1]
+      let collArg = emitExpr(items[2], 0)
+      return sp & "cljReduce(" & emitExpr(fnArg, 0) & ", cljNil(), " & collArg & ")"
+    else:
+      # (reduce f init coll)
+      let fnArg = items[1]
+      let initArg = emitExpr(items[2], 0)
+      let collArg = emitExpr(items[3], 0)
+      return sp & "cljReduce(" & emitExpr(fnArg, 0) & ", " & initArg & ", " & collArg & ")"
+
+  of "mapv":
+    if items.len != 3:
+      raise newException(EmitterError, "mapv requires exactly 2 arguments")
+    return sp & "cljMapv(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
+  of "apply":
+    if items.len != 3:
+      raise newException(EmitterError, "apply requires exactly 2 arguments")
+    return sp & "cljApply(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
+  of "some":
+    if items.len != 3:
+      raise newException(EmitterError, "some requires exactly 2 arguments")
+    return sp & "cljSome(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
+  of "every?":
+    if items.len != 3:
+      raise newException(EmitterError, "every? requires exactly 2 arguments")
+    return sp & "cljEvery(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
+  of "into":
+    if items.len != 3:
+      raise newException(EmitterError, "into requires exactly 2 arguments")
+    return sp & "cljInto(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
+  of "comp":
+    var parts: seq[string] = @[]
+    for i in 1..<items.len:
+      parts.add(emitExpr(items[i], 0))
+    return sp & "cljComp(@[" & parts.join(", ") & "])"
+
+  of "partial":
+    var parts: seq[string] = @[]
+    for i in 1..<items.len:
+      parts.add(emitExpr(items[i], 0))
+    return sp & "cljPartial(" & parts[0] & ", @[" & parts[1..^1].join(", ") & "])"
+
+  of "juxt":
+    var parts: seq[string] = @[]
+    for i in 1..<items.len:
+      parts.add(emitExpr(items[i], 0))
+    return sp & "cljJuxt(@[" & parts.join(", ") & "])"
+
+  of "complement":
+    if items.len != 2:
+      raise newException(EmitterError, "complement requires exactly 1 argument")
+    return sp & "cljComplement(" & emitExpr(items[1], 0) & ")"
+
+  of "constantly":
+    if items.len != 2:
+      raise newException(EmitterError, "constantly requires exactly 1 argument")
+    return sp & "cljConstantly(" & emitExpr(items[1], 0) & ")"
+
+  of "group-by":
+    if items.len != 3:
+      raise newException(EmitterError, "group-by requires exactly 2 arguments")
+    return sp & "cljGroupBy(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
+  of "subs":
+    if items.len < 3 or items.len > 4:
+      raise newException(EmitterError, "subs requires 2 or 3 arguments")
+    if items.len == 3:
+      return sp & "cljSubs(" & emitExpr(items[1], 0) & ", cljInt(" & emitExpr(items[2], 0) & ").intVal)"
+    else:
+      return sp & "cljSubsRange(" & emitExpr(items[1], 0) & ", cljInt(" & emitExpr(items[2], 0) & ").intVal, cljInt(" & emitExpr(items[3], 0) & ").intVal)"
+
+  of "get-in":
+    if items.len < 3 or items.len > 4:
+      raise newException(EmitterError, "get-in requires 2 or 3 arguments")
+    if items.len == 3:
+      return sp & "cljGetIn(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+    else:
+      return sp & "cljGetIn(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ", " & emitExpr(items[3], 0) & ")"
+
+  of "update":
+    if items.len < 4:
+      raise newException(EmitterError, "update requires at least 3 arguments")
+    var fArg: string
+    if items[3].kind == ckSymbol:
+      let rn = runtimeName(items[3].symName)
+      if rn.len > 0:
+        fArg = "cljFn(proc(args: seq[CljVal]): CljVal = " & rn & "(args))"
+      else:
+        fArg = mangleName(items[3].symName)
+    else:
+      fArg = emitExpr(items[3], 0)
+    var extraArgs: seq[string] = @[]
+    for i in 4..<items.len:
+      extraArgs.add(emitExpr(items[i], 0))
+    if extraArgs.len > 0:
+      return sp & "cljUpdate(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ", " & fArg & ", @[" & extraArgs.join(", ") & "])"
+    else:
+      return sp & "cljUpdate(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ", " & fArg & ")"
+
+  of "assoc-in":
+    if items.len != 4:
+      raise newException(EmitterError, "assoc-in requires exactly 3 arguments")
+    return sp & "cljAssocIn(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ", " & emitExpr(items[3], 0) & ")"
+
+  of "and":
+    if items.len < 2: return sp & "cljBool(true)"
+    if items.len == 2: return emitExpr(items[1], indent)
+    # (and a b c) => ternary: if a then (if b then c else false) else false
+    # Generate as nested inline if
+    let lastExpr = emitExpr(items[^1], 0)
+    var r = lastExpr
+    for i in countdown(items.len - 2, 1):
+      r = "(if cljIsTruthy(" & emitExpr(items[i], 0) & "): " & r & " else: cljBool(false))"
+    return sp & r
+
+  of "or":
+    if items.len < 2: return sp & "cljNil()"
+    if items.len == 2: return emitExpr(items[1], indent)
+    # (or a b c) => ternary: if a then a else (if b then b else c)
+    let lastExpr = emitExpr(items[^1], 0)
+    var r = lastExpr
+    for i in countdown(items.len - 2, 1):
+      let argCode = emitExpr(items[i], 0)
+      r = "(if cljIsTruthy(" & argCode & "): " & argCode & " else: " & r & ")"
+    return sp & r
+
+  of "nil?":
+    if items.len != 2:
+      raise newException(EmitterError, "nil? requires exactly 1 argument")
+    return sp & "cljBool(cljIsNil(" & emitExpr(items[1], 0) & "))"
+
+  of "set!":
+    if items.len != 3:
+      raise newException(EmitterError, "set! requires exactly 2 arguments")
+    let target = items[1]
+    if target.kind != ckSymbol:
+      raise newException(EmitterError, "set! target must be a symbol")
+    return sp & mangleName(target.symName) & " = " & emitExpr(items[2], 0)
+
+  of "range":
+    if items.len < 1 or items.len > 3:
+      raise newException(EmitterError, "range requires 0, 1, or 2 arguments")
+    if items.len == 1:
+      return sp & "cljList(@[])"
+    elif items.len == 2:
+      return sp & "cljRange(" & emitExpr(items[1], 0) & ")"
+    else:
+      return sp & "cljRange(" & emitExpr(items[1], 0) & ", " & emitExpr(items[2], 0) & ")"
+
   else:
-    # Function call
+    # ---- Nim interop: nim/module/function ----
+    if op.startsWith("nim/") or op.startsWith("nim."):
+      let parts = op.replace(".", "/").split("/")
+      if parts.len >= 3:
+        let module = parts[1]
+        var funcChain = parts[2..^1].join(".")
+        # Strip ? suffix (Clojure convention) — not valid in Nim
+        if funcChain.endsWith("?"):
+          funcChain = funcChain[0..^2]
+        var argParts: seq[string] = @[]
+        for i in 1..<items.len:
+          argParts.add(emitExpr(items[i], 0))
+        # Known Nim module interop patterns
+        let fullFn = module & "." & funcChain
+        case module
+        of "math":
+          requiredImports.incl("math")
+          var nimArgs: seq[string] = @[]
+          for a in argParts:
+            nimArgs.add(a & ".floatVal")
+          return sp & "cljFloat(" & funcChain & "(" & nimArgs.join(", ") & "))"
+        of "strutils":
+          requiredImports.incl("strutils")
+          let strFns = ["endsWith", "startsWith", "contains", "find"]
+          let strRetFns = ["replace", "strip", "toLower", "toUpper", "join"]
+          let strIntFns = ["repeat", "count"]
+          if funcChain in strFns:
+            if argParts.len >= 1:
+              var nimArgs: seq[string] = @[]
+              nimArgs.add(argParts[0] & ".strVal")
+              for i in 1..<argParts.len:
+                nimArgs.add(argParts[i] & ".strVal")
+              return sp & "cljBool(" & funcChain & "(" & nimArgs.join(", ") & "))"
+          elif funcChain in strRetFns:
+            if argParts.len >= 1:
+              var nimArgs: seq[string] = @[]
+              nimArgs.add(argParts[0] & ".strVal")
+              for i in 1..<argParts.len:
+                nimArgs.add(argParts[i] & ".strVal")
+              return sp & "cljString(" & funcChain & "(" & nimArgs.join(", ") & "))"
+          elif funcChain in strIntFns:
+            # repeat(s, n), count(s, sub) — first arg string, rest int
+            if argParts.len >= 2:
+              var nimArgs: seq[string] = @[]
+              nimArgs.add(argParts[0] & ".strVal")
+              for i in 1..<argParts.len:
+                nimArgs.add(argParts[i] & ".intVal")
+              return sp & "cljString(" & funcChain & "(" & nimArgs.join(", ") & "))"
+          elif funcChain == "split":
+            if argParts.len >= 2:
+              return sp & "cljList(" & funcChain & "(" & argParts[0] & ".strVal, " & argParts[1] & ".strVal).mapIt(cljString(it)))"
+          return sp & funcChain & "(" & argParts.join(", ") & ")"
+        of "times":
+          requiredImports.incl("times")
+          return sp & funcChain & "(" & argParts.join(", ") & ")"
+        of "os":
+          requiredImports.incl("os")
+          return sp & "cljString(" & funcChain & "(" & argParts.join(", ") & "))"
+        of "system":
+          return sp & funcChain & "(" & argParts.join(", ") & ")"
+        else:
+          requiredImports.incl(module)
+          return sp & funcChain & "(" & argParts.join(", ") & ")"
+      elif parts.len == 2:
+        return sp & "cljString(\"" & parts[1] & "\")"
+
+    # ---- C FFI import: (c/import "header" :fn1 :fn2) ----
+    if op == "c/import" or op == "c-ffi/import":
+      if items.len < 2:
+        raise newException(EmitterError, "c/import requires at least a header path")
+      let header = items[1]
+      if header.kind != ckString:
+        raise newException(EmitterError, "c/import header must be a string")
+      let headerPath = header.strVal
+      var ffiProcs: seq[string] = @[]
+      for i in 2..<items.len:
+        if items[i].kind == ckKeyword:
+          let fnName = items[i].kwName
+          ffiProcs.add("proc " & fnName & "*(): clong {.importc, header: \"" & headerPath & "\".}")
+        elif items[i].kind == ckSymbol:
+          let fnName = items[i].symName
+          ffiProcs.add("proc " & fnName & "*(): clong {.importc, header: \"" & headerPath & "\".}")
+      return ffiProcs.join("\n" & sp)
+
+    # ---- Known runtime functions ----
+    let rn = runtimeName(op)
+    if rn.len > 0:
+      var argParts: seq[string] = @[]
+      for i in 1..<items.len:
+        argParts.add(emitExpr(items[i], 0))
+      # Variadic functions take seq[CljVal]
+      let variadic = op in ["+", "-", "*", "/", "=", ">", "<", ">=", "<=", "not=",
+                            "println", "prn", "print", "str", "pr-str",
+                            "concat", "min", "max", "merge"]
+      var call: string
+      if variadic and argParts.len > 0:
+        call = rn & "(@[" & argParts.join(", ") & "])"
+      else:
+        call = rn & "(" & argParts.join(", ") & ")"
+      if op in ["println", "prn", "print"]:
+        return sp & "discard " & call
+      return sp & call
+
+    # ---- User-defined function call ----
     var args: seq[string] = @[]
     for i in 1..<items.len:
-      args.add(emitExpr(items[i], indent))
-    return spaces & mangleName(op) & "(" & args.join(", ") & ")"
+      args.add(emitExpr(items[i], 0))
+    return sp & mangleName(op) & "(" & args.join(", ") & ")"
 
 proc emitExpr*(v: CljVal, indent: int = 0): string =
-  let spaces = "  ".repeat(indent)
+  let sp = indentStr(indent)
   case v.kind
   of ckNil:
-    return spaces & "nil"
+    return sp & "cljNil()"
   of ckBool:
-    return spaces & $v.boolVal
+    return sp & "cljBool(" & $v.boolVal & ")"
   of ckInt:
-    return spaces & $v.intVal
+    return sp & "cljInt(" & $v.intVal & ")"
   of ckFloat:
-    return spaces & $v.floatVal
+    return sp & "cljFloat(" & $v.floatVal & ")"
   of ckString:
-    return spaces & "\"" & v.strVal & "\""
+    return sp & "cljString(\"" & v.strVal.replace("\"", "\\\"") & "\")"
   of ckKeyword:
-    return spaces & "cljKeyword(\"" & v.kwName & "\")"
+    return sp & "cljKeyword(\"" & v.kwName & "\")"
   of ckSymbol:
-    return spaces & mangleName(v.symName)
+    let rn = runtimeName(v.symName)
+    if rn.len > 0:
+      # Known function symbol — emit as runtime fn reference
+      return sp & "cljFn(proc(args: seq[CljVal]): CljVal = " & rn & "(args))"
+    return sp & mangleName(v.symName)
   of ckList:
     if v.items.len == 0:
-      return spaces & "cljList(@[])"
-    return emitSpecialForm(v.items, indent)
+      return sp & "cljList(@[])"
+    # Macro-expand before emitting
+    let expanded = macroexpand(v)
+    if expanded.kind != ckList or expanded == v:
+      return emitSpecialForm(v.items, indent)
+    return emitExpr(expanded, indent)
   of ckVector:
     var parts: seq[string] = @[]
     for item in v.items:
-      parts.add(emitExpr(item, indent))
-    return spaces & "@[" & parts.join(", ") & "]"
+      parts.add(emitExpr(item, 0))
+    return sp & "cljVector(@[" & parts.join(", ") & "])"
   of ckMap:
-    raise newException(EmitterError, "Maps not yet supported in emitter")
+    if v.mapKeys.len == 0:
+      return sp & "cljMap(@[], @[])"
+    var keyParts: seq[string] = @[]
+    var valParts: seq[string] = @[]
+    for i in 0..<v.mapKeys.len:
+      keyParts.add(emitExpr(v.mapKeys[i], 0))
+      valParts.add(emitExpr(v.mapVals[i], 0))
+    return sp & "cljMap(@[" & keyParts.join(", ") & "], @[" & valParts.join(", ") & "])"
+
+proc emitBlock(items: seq[CljVal], indent: int): string =
+  if items.len == 0:
+    return indentStr(indent) & "discard cljNil()"
+  var lines: seq[string] = @[]
+  for item in items:
+    lines.add(emitExpr(item, indent))
+  return lines.join("\n")
 
 proc emitProgram*(forms: seq[CljVal]): string =
+  requiredImports = initHashSet[string]()
   var headerLines: seq[string] = @[
     "# Generated by Clojure/Nim",
-    "import strutils, sequtils",
-    "",
-    "# Runtime helpers",
-    "proc cljSymbol(name: string): auto = name",
-    "proc cljKeyword(name: string): auto = \":\" & name",
-    "proc cljList(items: seq[auto]): auto = items",
-    "proc cljVector(items: seq[auto]): auto = items",
-    "",
+    "import cljnim_runtime",
   ]
-  
+
   var defs: seq[string] = @[]
   var mainForms: seq[string] = @[]
-  
+
   for i, form in forms:
     let isDef = form.kind == ckList and form.items.len > 0 and
                 form.items[0].kind == ckSymbol and
-                form.items[0].symName in ["def", "defn"]
+                form.items[0].symName in ["def", "defn", "defn-"]
     if isDef:
       defs.add(emitExpr(form, 0))
     else:
-      let code = emitExpr(form, 2).strip()
-      if code.startsWith("echo ") or code.startsWith("discard ") or code.startsWith("block:"):
+      let code = emitExpr(form, 2)
+      let stripped = code.strip()
+      if stripped.startsWith("echo ") or stripped.startsWith("discard ") or
+         stripped.startsWith("block:") or stripped.startsWith("if ") or
+         stripped.startsWith("try:") or stripped.startsWith("var "):
         mainForms.add(code)
       elif i == forms.len - 1:
-        # Last form - echo its result
-        mainForms.add("echo " & code)
+        mainForms.add(indentStr(2) & "echo " & stripped)
       else:
-        mainForms.add("discard " & code)
-  
+        mainForms.add(indentStr(2) & "discard " & stripped)
+
   var lines = headerLines
+  # Add collected Nim imports
+  for imp in requiredImports:
+    lines.add("import " & imp)
+  lines.add("")
   lines.add(defs)
-  
+
   if mainForms.len > 0:
     lines.add("")
     lines.add("when isMainModule:")
     for form in mainForms:
-      lines.add("  " & form)
-  
+      lines.add(form)
+
   return lines.join("\n") & "\n"

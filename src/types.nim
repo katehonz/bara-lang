@@ -1,4 +1,4 @@
-# Clojure Value Types (Nim Runtime)
+# Clojure Value Types (Compiler internal representation)
 import sequtils, strutils
 
 type
@@ -16,9 +16,10 @@ type
     of ckKeyword: kwName*: string
     of ckSymbol: symName*: string
     of ckList, ckVector: items*: seq[CljVal]
-    of ckMap: pairs*: seq[(CljVal, CljVal)]
+    of ckMap:
+      mapKeys*: seq[CljVal]
+      mapVals*: seq[CljVal]
 
-# Constructors
 proc cljNil*(): CljVal = CljVal(kind: ckNil)
 proc cljBool*(v: bool): CljVal = CljVal(kind: ckBool, boolVal: v)
 proc cljInt*(v: int64): CljVal = CljVal(kind: ckInt, intVal: v)
@@ -28,10 +29,20 @@ proc cljKeyword*(v: string): CljVal = CljVal(kind: ckKeyword, kwName: v)
 proc cljSymbol*(v: string): CljVal = CljVal(kind: ckSymbol, symName: v)
 proc cljList*(items: seq[CljVal]): CljVal = CljVal(kind: ckList, items: items)
 proc cljVector*(items: seq[CljVal]): CljVal = CljVal(kind: ckVector, items: items)
-proc cljMap*(pairs: seq[(CljVal, CljVal)]): CljVal = CljVal(kind: ckMap, pairs: pairs)
 
-# String representation (for debugging)
+proc cljMap*(keys: seq[CljVal], vals: seq[CljVal]): CljVal =
+  CljVal(kind: ckMap, mapKeys: keys, mapVals: vals)
+
+proc cljMapFromPairs*(pairs: seq[(CljVal, CljVal)]): CljVal =
+  var ks: seq[CljVal] = @[]
+  var vs: seq[CljVal] = @[]
+  for (k, v) in pairs:
+    ks.add(k)
+    vs.add(v)
+  cljMap(ks, vs)
+
 proc `$`*(v: CljVal): string =
+  if v.isNil: return "nil"
   case v.kind
   of ckNil: "nil"
   of ckBool: $v.boolVal
@@ -44,6 +55,6 @@ proc `$`*(v: CljVal): string =
   of ckVector: "[" & v.items.mapIt($it).join(" ") & "]"
   of ckMap:
     var parts: seq[string] = @[]
-    for (k, v2) in v.pairs:
-      parts.add($k & " " & $v2)
+    for i in 0..<v.mapKeys.len:
+      parts.add($v.mapKeys[i] & " " & $v.mapVals[i])
     "{" & parts.join(", ") & "}"
