@@ -8,6 +8,8 @@ build:
 test:
 	nim c -r tests/test_reader.nim
 	nim c -r tests/test_emitter.nim
+	nim c -r tests/test_pvec.nim
+	nim c -r tests/test_pmap.nim
 
 test-reader:
 	nim c -r tests/test_reader.nim

@@ -108,6 +108,7 @@ proc runtimeName(op: string): string =
   of "git/push": "cljGitPush"
   of "git/diff": "cljGitDiff"
   of "git/log": "cljGitLog"
+  of "disj": "cljDisj"
   else: ""
 
 proc emitArgs(args: seq[CljVal]): string =
@@ -758,6 +759,24 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
     if target.kind != ckSymbol:
       raise newException(EmitterError, "set! target must be a symbol")
     return sp & mangleName(target.symName) & " = " & emitExpr(items[2], 0)
+
+  of "set":
+    if items.len != 2:
+      raise newException(EmitterError, "set requires exactly 1 argument")
+    let arg = items[1]
+    case arg.kind
+    of ckVector:
+      var parts: seq[string] = @[]
+      for item in arg.items:
+        parts.add(emitExpr(item, 0))
+      return sp & "cljSet(@[" & parts.join(", ") & "])"
+    of ckList:
+      var parts: seq[string] = @[]
+      for item in arg.items:
+        parts.add(emitExpr(item, 0))
+      return sp & "cljSet(@[" & parts.join(", ") & "])"
+    else:
+      return sp & "cljSet(@[" & emitExpr(arg, 0) & "])"
 
   of "range":
     if items.len < 1 or items.len > 3:

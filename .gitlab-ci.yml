@@ -11,6 +11,7 @@ test:
     - nim c -r tests/test_reader.nim
     - nim c -r tests/test_emitter.nim
     - nim c -r tests/test_pvec.nim
+    - nim c -r tests/test_pmap.nim
     - ./cljnim compile examples/hello.clj /tmp/hello.nim
     - nim c --path:lib -r /tmp/hello.nim
     - ./cljnim compile examples/math.clj /tmp/math.nim
