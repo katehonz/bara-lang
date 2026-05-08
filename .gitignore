@@ -8,3 +8,8 @@ nimcache/
 *_generated
 test_reader
 test_emitter
+test_pvec
+test_pmap
+test_deps
+test_eval
+books/

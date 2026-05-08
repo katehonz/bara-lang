@@ -11,6 +11,7 @@ test:
 	nim c -r tests/test_pvec.nim
 	nim c -r tests/test_pmap.nim
 	nim c -r tests/test_deps.nim
+	nim c -r tests/test_eval.nim
 
 test-reader:
 	nim c -r tests/test_reader.nim
