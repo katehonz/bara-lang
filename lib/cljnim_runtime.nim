@@ -614,7 +614,10 @@ proc cljNth*(v: CljVal, n: CljVal): CljVal =
   else:
     raise newException(CatchableError, "nth requires a collection")
 
-proc cljConj*(coll: CljVal, item: CljVal): CljVal =
+proc cljConj*(args: seq[CljVal]): CljVal =
+  if args.len < 2: return cljList(@[])
+  let coll = args[0]
+  let item = args[1]
   if coll.isNil:
     return cljList(@[item])
   case coll.kind
