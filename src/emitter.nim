@@ -272,6 +272,12 @@ proc runtimeName(op: string): string =
   of "binding": "cljBinding"
   of "aset": "cljAset"
   of "vector": "cljVectorFn"
+  of "compare": "cljCompare"
+  of "subvec": "cljSubvec"
+  of "rand": "cljRand"
+  of "rand-int": "cljRandInt"
+  of "rand-nth": "cljRandNth"
+  of "random-sample": "cljRandomSample"
   # ---- Type conversion ----
   of "float": "cljToFloat"
   of "int": "cljToInt"
@@ -1219,7 +1225,12 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
                             "zipmap", "hash-map", "hash-set", "sorted-map", "sorted-set",
                             "array-map", "inf", "nan",
                             "float", "int", "double", "long", "short", "byte",
-                            "boolean", "num", "number"]
+                            "boolean", "num", "number",
+                            "drop-last", "shuffle", "repeatedly", "fnil", "intern",
+                            "println-str", "prn-str", "binding", "aset",
+                            "volatile!", "deliver", "doall", "dorun",
+                            "to-array", "vector", "rand", "rand-int",
+                            "rand-nth", "random-sample"]
       var call: string
       if variadic:
         call = rn & "(@[" & argParts.join(", ") & "])"
