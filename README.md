@@ -27,6 +27,7 @@ make check
 
 - **[English](docs/en/index.md)** — Getting started, architecture, AI integration, API reference
 - **[Български](docs/bg/index.md)** — Първи стъпки, архитектура, AI интеграция, API справочник
+- **[Clojure Test Suite](docs/en/07-clojure-test-suite.md)** — Cross-dialect compliance testing with the [jank-lang/clojure-test-suite](https://github.com/jank-lang/clojure-test-suite)
 
 ## What is this?
 

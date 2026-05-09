@@ -15,6 +15,7 @@
 - **Build:** `make build && make check`
 - **Тестове:** 276+ теста в 8 тестови пакета
 - **AI Интеграция:** DeepSeek API, OpenAI-compatible, Xiaomi MiMo
+- **Test Suite:** [Съвместимост с Clojure Test Suite](07-clojure-test-suite.md) — между-диалектно тестване за съответствие
 
 ## Защо Clojure/Nim?
 

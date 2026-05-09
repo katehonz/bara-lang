@@ -143,7 +143,7 @@ suite "Emitter - Operators":
   test "emit equality":
     let v = read("(= 1 1)")
     let code = emitExpr(v)
-    check "cljNumEq" in code
+    check "cljMultiEqual" in code
 
   test "emit not=":
     let v = read("(not= 1 2)")

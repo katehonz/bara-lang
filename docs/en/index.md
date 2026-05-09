@@ -15,6 +15,7 @@
 - **Build:** `make build && make check`
 - **Tests:** 276+ tests across 8 test suites
 - **AI Integration:** DeepSeek API, OpenAI-compatible, Xiaomi MiMo
+- **Test Suite:** [Clojure Test Suite Compatibility](07-clojure-test-suite.md) — cross-dialect compliance testing
 
 ## Why Clojure/Nim?
 

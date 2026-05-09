@@ -159,7 +159,7 @@ proc runFile*(inputPath: string) =
         let aiRes = ai_assist.explainError(compileOut, source, inputPath)
         stderr.writeLine(ai_assist.formatSuggestion(aiRes))
       quit(1)
-    try: removeDir(buildDir) except: discard
+    # try: removeDir(buildDir) except: discard
     let runResult = execCmd(cacheBinPath)
     quit(runResult)
 
@@ -173,7 +173,7 @@ proc runFile*(inputPath: string) =
       let source = readFile(inputPath)
       let aiRes = ai_assist.explainError(compileOut, source, inputPath)
       stderr.writeLine(ai_assist.formatSuggestion(aiRes))
-    try: removeDir(buildDir) except: discard
+    # try: removeDir(buildDir) except: discard
     quit(1)
 
   # Save to cache
@@ -186,7 +186,7 @@ proc runFile*(inputPath: string) =
     discard
 
   let runResult = execCmd(binPath)
-  try: removeDir(buildDir) except: discard
+  # try: removeDir(buildDir) except: discard
   if runResult != 0:
     stderr.writeLine("Execution failed")
     quit(1)
@@ -241,10 +241,10 @@ proc main() =
       if ai_assist.hasAiConfig():
         let aiRes = ai_assist.explainError(compileOut, code, "-e expression")
         stderr.writeLine(ai_assist.formatSuggestion(aiRes))
-      try: removeDir(buildDir) except: discard
+      # try: removeDir(buildDir) except: discard
       quit(1)
     let runResult = execCmd(binPath)
-    try: removeDir(buildDir) except: discard
+    # try: removeDir(buildDir) except: discard
     quit(runResult)
 
   case cmd

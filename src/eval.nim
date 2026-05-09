@@ -373,30 +373,51 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
       return EvalResult(ok: true, value: cljFloat(a / b))
 
     of "=":
+      proc evalEqual(a, b: CljVal): bool =
+        if a.isNil and b.isNil: return true
+        if a.isNil or b.isNil: return false
+        if a.kind == ckInt and b.kind == ckFloat:
+          return a.intVal.float64 == b.floatVal
+        if a.kind == ckFloat and b.kind == ckInt:
+          return a.floatVal == b.intVal.float64
+        if a.kind != b.kind: return false
+        case a.kind
+        of ckNil: true
+        of ckBool: a.boolVal == b.boolVal
+        of ckInt: a.intVal == b.intVal
+        of ckFloat: a.floatVal == b.floatVal
+        of ckString: a.strVal == b.strVal
+        of ckKeyword: a.kwName == b.kwName
+        of ckSymbol: a.symName == b.symName
+        of ckList, ckVector:
+          if a.items.len != b.items.len: return false
+          for i in 0..<a.items.len:
+            if not evalEqual(a.items[i], b.items[i]): return false
+          true
+        of ckMap:
+          if a.mapKeys.len != b.mapKeys.len: return false
+          for ai in 0..<a.mapKeys.len:
+            var found = false
+            for bi in 0..<b.mapKeys.len:
+              if evalEqual(a.mapKeys[ai], b.mapKeys[bi]) and
+                 evalEqual(a.mapVals[ai], b.mapVals[bi]):
+                found = true
+                break
+            if not found: return false
+          true
+        of ckSet:
+          if a.setItems.len != b.setItems.len: return false
+          for ai in a.setItems:
+            var found = false
+            for bi in b.setItems:
+              if evalEqual(ai, bi):
+                found = true
+                break
+            if not found: return false
+          true
+        else: false
       numArgs(2)
-      let a = args[0]
-      let b = args[1]
-      if a.kind == ckNil and b.kind == ckNil:
-        return EvalResult(ok: true, value: cljBool(true))
-      if a.kind == ckNil or b.kind == ckNil:
-        return EvalResult(ok: true, value: cljBool(false))
-      if a.kind == ckInt and b.kind == ckInt:
-        return EvalResult(ok: true, value: cljBool(a.intVal == b.intVal))
-      if a.kind == ckFloat and b.kind == ckFloat:
-        return EvalResult(ok: true, value: cljBool(a.floatVal == b.floatVal))
-      if (a.kind == ckInt and b.kind == ckFloat) or (a.kind == ckFloat and b.kind == ckInt):
-        let av = if a.kind == ckInt: a.intVal.float64 else: a.floatVal
-        let bv = if b.kind == ckInt: b.intVal.float64 else: b.floatVal
-        return EvalResult(ok: true, value: cljBool(av == bv))
-      if a.kind == ckString and b.kind == ckString:
-        return EvalResult(ok: true, value: cljBool(a.strVal == b.strVal))
-      if a.kind == ckBool and b.kind == ckBool:
-        return EvalResult(ok: true, value: cljBool(a.boolVal == b.boolVal))
-      if a.kind == ckKeyword and b.kind == ckKeyword:
-        return EvalResult(ok: true, value: cljBool(a.kwName == b.kwName))
-      if a.kind == ckSymbol and b.kind == ckSymbol:
-        return EvalResult(ok: true, value: cljBool(a.symName == b.symName))
-      return EvalResult(ok: true, value: cljBool(false))
+      return EvalResult(ok: true, value: cljBool(evalEqual(args[0], args[1])))
 
     of "not=":
       numArgs(2)
