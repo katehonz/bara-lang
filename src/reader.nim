@@ -8,7 +8,7 @@ type
 proc skipWhitespaceAndComments(s: string, i: var int) =
   while i < s.len:
     let c = s[i]
-    if c in Whitespace:
+    if c in Whitespace or c == ',':
       inc i
     elif c == ';':
       while i < s.len and s[i] != '\n':
@@ -40,6 +40,18 @@ proc readStringTok(s: string, i: var int): string =
   inc i  # skip closing quote
   return resultStr
 
+proc consumeNumericSuffix(s: string, i: var int) =
+  # Consume N (BigInt) or M (BigDecimal) suffix after a number
+  if i < s.len and (s[i] == 'N' or s[i] == 'M'):
+    inc i
+
+proc consumeRatioDenominator(s: string, i: var int) =
+  # Consume /denominator for ratio literals like 1/5, -1/5
+  if i < s.len and s[i] == '/' and i + 1 < s.len and s[i+1] in Digits:
+    inc i  # skip /
+    while i < s.len and s[i] in Digits:
+      inc i
+
 proc readNumberOrSym(s: string, i: var int): string =
   var start = i
   # handle negative sign or standalone operators
@@ -58,6 +70,8 @@ proc readNumberOrSym(s: string, i: var int): string =
         if i < s.len and s[i] in Digits:
           while i < s.len and s[i] in Digits:
             inc i
+      consumeNumericSuffix(s, i)
+      consumeRatioDenominator(s, i)
       return s[start..<i]
     elif i + 1 < s.len and s[i+1] in Digits:
       inc i
@@ -75,6 +89,8 @@ proc readNumberOrSym(s: string, i: var int): string =
         if i < s.len and s[i] in Digits:
           while i < s.len and s[i] in Digits:
             inc i
+      consumeNumericSuffix(s, i)
+      consumeRatioDenominator(s, i)
       return s[start..<i]
     else:
       # it's a symbol like - or +
@@ -98,6 +114,10 @@ proc readNumberOrSym(s: string, i: var int): string =
       if i < s.len and s[i] in Digits:
         while i < s.len and s[i] in Digits:
           inc i
+    # Clojure BigInt (N) and BigDecimal (M) suffixes
+    if i < s.len and (s[i] == 'N' or s[i] == 'M'):
+      inc i
+    consumeRatioDenominator(s, i)
     return s[start..<i]
   else:
     while i < s.len and isSymChar(s[i]):
@@ -118,31 +138,36 @@ proc readAtom(s: string, i: var int): CljVal =
   if tok[0] == ':':
     return cljKeyword(tok[1..^1])
   
+  # Strip Clojure BigInt/Decimal suffixes for parsing
+  var numTok = tok
+  if numTok.len > 1 and (numTok[^1] == 'N' or numTok[^1] == 'M'):
+    numTok = numTok[0..^2]
+
   # number
   var isFloat = false
   var isNumber = true
   var startIdx = 0
-  if tok[0] == '-' or tok[0] == '+':
-    if tok.len == 1:
+  if numTok[0] == '-' or numTok[0] == '+':
+    if numTok.len == 1:
       isNumber = false
     else:
       startIdx = 1
   var sawExp = false
-  for j in startIdx..<tok.len:
-    if tok[j] == '.':
+  for j in startIdx..<numTok.len:
+    if numTok[j] == '.':
       if isFloat:
         isNumber = false
         break
       isFloat = true
-    elif tok[j] == 'e' or tok[j] == 'E':
+    elif numTok[j] == 'e' or numTok[j] == 'E':
       if sawExp:
         isNumber = false
         break
       sawExp = true
       isFloat = true
-      if j + 1 < tok.len and (tok[j+1] == '-' or tok[j+1] == '+'):
+      if j + 1 < numTok.len and (numTok[j+1] == '-' or numTok[j+1] == '+'):
         discard  # skip exponent sign
-    elif tok[j] notin Digits:
+    elif numTok[j] notin Digits:
       if sawExp and (tok[j] == '-' or tok[j] == '+'):
         if j > 0 and (tok[j-1] == 'e' or tok[j-1] == 'E'):
           continue
@@ -157,9 +182,9 @@ proc readAtom(s: string, i: var int): CljVal =
         break
     if hasDigit:
       if isFloat:
-        return cljFloat(parseFloat(tok))
+        return cljFloat(parseFloat(numTok))
       else:
-        return cljInt(parseInt(tok).int64)
+        return cljInt(parseInt(numTok).int64)
   
   # symbol
   return cljSymbol(tok)
@@ -178,7 +203,14 @@ proc readList(s: string, i: var int): CljVal =
       break
     let form = readForm(s, i)
     if form != nil:
-      items.add(form)
+      if form.kind == ckList and form.items.len == 2 and
+         form.items[0].kind == ckSymbol and form.items[0].symName == "splice-unwrap":
+        let inner = form.items[1]
+        if inner.kind == ckVector:
+          for item in inner.items:
+            items.add(item)
+      else:
+        items.add(form)
   return cljList(items)
 
 proc readVector(s: string, i: var int): CljVal =
@@ -193,7 +225,14 @@ proc readVector(s: string, i: var int): CljVal =
       break
     let form = readForm(s, i)
     if form != nil:
-      items.add(form)
+      if form.kind == ckList and form.items.len == 2 and
+         form.items[0].kind == ckSymbol and form.items[0].symName == "splice-unwrap":
+        let inner = form.items[1]
+        if inner.kind == ckVector:
+          for item in inner.items:
+            items.add(item)
+      else:
+        items.add(form)
   return cljVector(items)
 
 proc readMap(s: string, i: var int): CljVal =
@@ -252,6 +291,39 @@ proc readDispatch(s: string, i: var int): CljVal =
     inc i
     discard readForm(s, i)
     return nil
+  of '?':
+    # Reader conditional: #?(:clj expr :cljs expr :default expr)
+    # Read the next char - if '@' it's splicing version #?@
+    var isSplice = false
+    var savedI = i
+    inc i
+    if i < s.len and s[i] == '@':
+      isSplice = true
+      inc i
+    else:
+      i = savedI
+      inc i  # skip '?'
+    let form = readForm(s, i)
+    if form == nil:
+      return nil
+    if form.kind != ckList:
+      return nil
+    var items = form.items
+    var defaultVal: CljVal = nil
+    var found = false
+    var k = 0
+    while k < items.len - 1:
+      if items[k].kind == ckKeyword and items[k].kwName == "default":
+        defaultVal = items[k + 1]
+        found = true
+        break
+      k += 2
+    if not found:
+      return nil
+    if isSplice and defaultVal != nil and defaultVal.kind == ckVector:
+      # Return the vector items as a splice marker
+      return cljList(@[cljSymbol("splice-unwrap"), defaultVal])
+    return defaultVal
   else:
     raise newException(ReaderError, "Unknown dispatch macro: #" & c)
 
@@ -281,6 +353,34 @@ proc readDeref(s: string, i: var int): CljVal =
   inc i  # skip '@'
   let form = readForm(s, i)
   return cljList(@[cljSymbol("deref"), form])
+
+proc readCharLiteral(s: string, i: var int): CljVal =
+  inc i  # skip '\'
+  if i >= s.len:
+    raise newException(ReaderError, "Unexpected end after \\")
+  let c = s[i]
+  if c in Letters:
+    # Could be a named char like newline, space, tab, or a single letter
+    var name = ""
+    while i < s.len and isSymChar(s[i]):
+      name.add(s[i])
+      inc i
+    case name
+    of "newline": return cljString("\n")
+    of "space": return cljString(" ")
+    of "tab": return cljString("\t")
+    of "return": return cljString("\r")
+    of "formfeed": return cljString("\x0C")
+    of "backspace": return cljString("\x08")
+    else:
+      if name.len == 1:
+        return cljString(name)
+      raise newException(ReaderError, "Unknown character literal: \\" & name)
+  else:
+    # Single character literal like \1, \\ etc
+    let ch = $c
+    inc i
+    return cljString(ch)
 
 proc readForm(s: string, i: var int): CljVal =
   skipWhitespaceAndComments(s, i)
@@ -313,6 +413,8 @@ proc readForm(s: string, i: var int): CljVal =
     return readUnquote(s, i)
   of '@':
     return readDeref(s, i)
+  of '\\':
+    return readCharLiteral(s, i)
   else:
     return readAtom(s, i)
 
