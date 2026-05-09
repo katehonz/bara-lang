@@ -88,9 +88,14 @@ proc macroexpand1*(form: CljVal): CljVal =
     if form.items.len != 2:
       raise newException(CatchableError, "syntax-quote requires exactly 1 argument")
     return expandSyntaxQuote(form.items[1])
-  # Check if it's a macro
+  # Check if it's a macro (try full name, then bare name without namespace prefix)
   if isMacro(name):
     return expandMacro(name, form.items[1..^1])
+  let slashPos = name.find('/')
+  if slashPos > 0:
+    let bareName = name[slashPos+1..^1]
+    if isMacro(bareName):
+      return expandMacro(bareName, form.items[1..^1])
   return form
 
 proc macroexpand*(form: CljVal): CljVal =
@@ -514,6 +519,7 @@ proc initMacros*() =
     return cljList(@[cljSymbol("do")] & isForms)
   )
 
+  # when-var-exists: always expands body (var check is compile-time in emitter)
   defineMacro("when-var-exists", proc(args: seq[CljVal]): CljVal =
     if args.len < 2:
       raise newException(CatchableError, "when-var-exists requires symbol and body")
