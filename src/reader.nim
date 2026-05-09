@@ -291,6 +291,35 @@ proc readDispatch(s: string, i: var int): CljVal =
     inc i
     discard readForm(s, i)
     return nil
+  of '"':
+    # #"regex" — treat as string for now
+    inc i
+    var regexStr = ""
+    while i < s.len and s[i] != '"':
+      if s[i] == '\\' and i + 1 < s.len:
+        regexStr.add(s[i])
+        regexStr.add(s[i+1])
+        inc i
+      else:
+        regexStr.add(s[i])
+      inc i
+    if i < s.len: inc i  # skip closing "
+    return cljString(regexStr)
+  of 'u':
+    # #uuid"..." — read as string
+    inc i
+    if i + 4 < s.len and s[i..i+3] == "uuid":
+      i += 4
+      while i < s.len and s[i] == ' ': inc i
+      if i < s.len and s[i] == '"':
+        inc i
+        var uuidStr = ""
+        while i < s.len and s[i] != '"':
+          uuidStr.add(s[i])
+          inc i
+        if i < s.len: inc i
+        return cljString(uuidStr)
+    raise newException(ReaderError, "Unknown dispatch: #u")
   of '?':
     # Reader conditional: #?(:clj expr :cljs expr :default expr)
     # Read the next char - if '@' it's splicing version #?@
