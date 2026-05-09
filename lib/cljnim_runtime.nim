@@ -81,6 +81,10 @@ proc cljInt*(v: int): CljVal = CljVal(kind: ckInt, intVal: v.int64)
 proc cljFloat*(v: float64): CljVal = CljVal(kind: ckFloat, floatVal: v)
 proc cljInf*(args: seq[CljVal]): CljVal = CljVal(kind: ckFloat, floatVal: Inf)
 proc cljNaN*(args: seq[CljVal]): CljVal = CljVal(kind: ckFloat, floatVal: NaN)
+
+proc cljNaNQ*(v: CljVal): CljVal =
+  if v.kind == ckFloat: cljBool(v.floatVal.isNaN)
+  else: cljBool(false)
 proc cljString*(v: string): CljVal = CljVal(kind: ckString, strVal: v)
 proc cljKeyword*(v: string): CljVal = CljVal(kind: ckKeyword, kwName: v)
 proc cljSymbol*(v: string): CljVal = CljVal(kind: ckSymbol, symName: v)
@@ -778,6 +782,23 @@ proc cljArrayMap*(args: seq[CljVal]): CljVal =
 
 proc cljSortedQ*(v: CljVal): CljVal =
   cljBool(false)
+
+proc cljRseq*(v: CljVal): CljVal =
+  case v.kind
+  of ckVector:
+    var items: seq[CljVal] = @[]
+    for i in countdown(v.vecData.count - 1, 0):
+      items.add(v.vecData[i])
+    cljList(items)
+  of ckList:
+    var items: seq[CljVal] = @[]
+    for i in countdown(v.listItems.len - 1, 0):
+      items.add(v.listItems[i])
+    cljList(items)
+  else: cljNil()
+
+proc cljListEmpty*(args: seq[CljVal]): CljVal =
+  cljList(args)
 
 # Missing function stubs for test suite compatibility
 proc cljToFloat*(args: seq[CljVal]): CljVal =
@@ -1579,6 +1600,14 @@ proc cljFuture*(args: seq[CljVal]): CljVal =
     cljAtom(f.fnProc(@[]))
   else:
     cljAtom(cljNil())
+
+proc cljDelay*(args: seq[CljVal]): CljVal =
+  if args.len == 0: return cljAtom(cljNil())
+  let f = args[0]
+  if f.kind == ckFn:
+    cljAtom(f.fnProc(@[]))
+  else:
+    cljAtom(f)
 
 proc cljDeref*(a: CljVal): CljVal =
   if a.kind == ckAtom: a.atomVal
