@@ -56,6 +56,14 @@ proc readNumberOrSym(s: string, i: var int): string =
   var start = i
   # handle negative sign or standalone operators
   if s[i] == '-' or s[i] == '+':
+    # Check for negative hex: -0xFF
+    if i + 3 < s.len and s[i+1] == '0' and (s[i+2] == 'x' or s[i+2] == 'X'):
+      inc i  # skip sign
+      inc i  # skip 0
+      inc i  # skip x
+      while i < s.len and s[i] in {'0'..'9', 'a'..'f', 'A'..'F'}:
+        inc i
+      return s[start..<i]
     # Check for negative float without leading zero: -.5
     if i + 2 < s.len and s[i+1] == '.' and s[i+2] in Digits:
       inc i  # skip sign
@@ -99,6 +107,23 @@ proc readNumberOrSym(s: string, i: var int): string =
         inc i
       return s[start..<i]
   elif s[i] in Digits or (s[i] == '.' and i + 1 < s.len and s[i+1] in Digits):
+    # Handle hex literals: 0x1a, 0xFF, etc.
+    if s[i] == '0' and i + 1 < s.len and (s[i+1] == 'x' or s[i+1] == 'X'):
+      inc i
+      inc i
+      while i < s.len and s[i] in {'0'..'9', 'a'..'f', 'A'..'F'}:
+        inc i
+      return s[start..<i]
+    # Handle radix literals: 2r101, 16rFF, etc.
+    if s[i] in Digits:
+      var j = i + 1
+      while j < s.len and s[j] in Digits:
+        inc j
+      if j < s.len and s[j] == 'r' and j + 1 < s.len and s[j+1] in {'0'..'9', 'a'..'z', 'A'..'Z'}:
+        i = j + 1
+        while i < s.len and s[i] in {'0'..'9', 'a'..'z', 'A'..'Z'}:
+          inc i
+        return s[start..<i]
     if s[i] == '.':
       inc i  # skip leading dot
     while i < s.len and s[i] in Digits:
@@ -142,6 +167,58 @@ proc readAtom(s: string, i: var int): CljVal =
   var numTok = tok
   if numTok.len > 1 and (numTok[^1] == 'N' or numTok[^1] == 'M'):
     numTok = numTok[0..^2]
+
+  # Handle hex literals: 0xFF, -0x1a, etc.
+  var isNeg = false
+  var hexTok = numTok
+  if hexTok.len >= 1 and hexTok[0] == '-':
+    isNeg = true
+    hexTok = hexTok[1..^1]
+  if hexTok.len >= 3 and hexTok[0] == '0' and (hexTok[1] == 'x' or hexTok[1] == 'X'):
+    try:
+      var hexVal = 0'i64
+      for j in 2..<hexTok.len:
+        let c = hexTok[j]
+        hexVal = hexVal * 16 + (
+          if c in '0'..'9': cast[int64](ord(c) - ord('0'))
+          elif c in 'a'..'f': cast[int64](ord(c) - ord('a') + 10)
+          else: cast[int64](ord(c) - ord('A') + 10)
+        )
+      if isNeg:
+        hexVal = -hexVal
+      return cljInt(hexVal)
+    except CatchableError:
+      return cljSymbol(tok)
+
+  # Handle radix literals: 2r101, 16rFF, -8r77, etc.
+  if tok.len >= 4:
+    var radixTok = tok
+    var radixNeg = false
+    if radixTok[0] == '-' or radixTok[0] == '+':
+      radixNeg = (radixTok[0] == '-')
+      radixTok = radixTok[1..^1]
+    # Find 'r' separator
+    let rPos = radixTok.find('r')
+    if rPos > 0 and rPos < radixTok.len - 1:
+      try:
+        let radix = parseInt(radixTok[0..<rPos])
+        if radix >= 2 and radix <= 36:
+          var val = 0'i64
+          for j in rPos+1..<radixTok.len:
+            let c = radixTok[j]
+            let digit = 
+              if c in '0'..'9': ord(c) - ord('0')
+              elif c in 'a'..'z': ord(c) - ord('a') + 10
+              elif c in 'A'..'Z': ord(c) - ord('A') + 10
+              else: -1
+            if digit < 0 or digit >= radix:
+              raise newException(ReaderError, "invalid digit")
+            val = val * radix + digit
+          if radixNeg:
+            val = -val
+          return cljInt(val)
+      except CatchableError:
+        return cljSymbol(tok)
 
   # number
   var isFloat = false

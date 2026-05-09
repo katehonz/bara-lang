@@ -100,7 +100,6 @@ def run_test(cljc_path, timeout=30):
         content = f.read()
     content = strip_reader_conditionals(content)
     content = content.replace('##Inf', 'inf').replace('##-Inf', '-inf').replace('##NaN', 'nan')
-    content = re.sub(r'#\{[^}]*\}', r'@[]', content)  # #{} → @[]
     content = re.sub(r'#:([\w-]+)', r'\1', content)    # #:foo → foo
     stubs = '''(do
 '''
