@@ -259,9 +259,15 @@ proc readAtom(s: string, i: var int): CljVal =
         break
     if hasDigit:
       if isFloat:
-        return cljFloat(parseFloat(numTok))
+        try:
+          return cljFloat(parseFloat(numTok))
+        except CatchableError:
+          return cljSymbol(tok)
       else:
-        return cljInt(parseInt(numTok).int64)
+        try:
+          return cljInt(parseInt(numTok).int64)
+        except CatchableError:
+          return cljSymbol(tok)
   
   # symbol
   return cljSymbol(tok)
