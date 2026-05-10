@@ -176,17 +176,19 @@ proc readAtom(s: string, i: var int): CljVal =
     hexTok = hexTok[1..^1]
   if hexTok.len >= 3 and hexTok[0] == '0' and (hexTok[1] == 'x' or hexTok[1] == 'X'):
     try:
-      var hexVal = 0'i64
+      var hexVal = 0'u64
       for j in 2..<hexTok.len:
         let c = hexTok[j]
         hexVal = hexVal * 16 + (
-          if c in '0'..'9': cast[int64](ord(c) - ord('0'))
-          elif c in 'a'..'f': cast[int64](ord(c) - ord('a') + 10)
-          else: cast[int64](ord(c) - ord('A') + 10)
+          if c in '0'..'9': cast[uint64](ord(c) - ord('0'))
+          elif c in 'a'..'f': cast[uint64](ord(c) - ord('a') + 10)
+          else: cast[uint64](ord(c) - ord('A') + 10)
         )
       if isNeg:
-        hexVal = -hexVal
-      return cljInt(hexVal)
+        if hexVal == 0x8000000000000000'u64:
+          return cljInt(low(int64))
+        return cljInt(-cast[int64](hexVal))
+      return cljInt(cast[int64](hexVal))
     except CatchableError:
       return cljSymbol(tok)
 
@@ -203,7 +205,7 @@ proc readAtom(s: string, i: var int): CljVal =
       try:
         let radix = parseInt(radixTok[0..<rPos])
         if radix >= 2 and radix <= 36:
-          var val = 0'i64
+          var val = 0'u64
           for j in rPos+1..<radixTok.len:
             let c = radixTok[j]
             let digit = 
@@ -213,10 +215,10 @@ proc readAtom(s: string, i: var int): CljVal =
               else: -1
             if digit < 0 or digit >= radix:
               raise newException(ReaderError, "invalid digit")
-            val = val * radix + digit
+            val = val * cast[uint64](radix) + cast[uint64](digit)
           if radixNeg:
-            val = -val
-          return cljInt(val)
+            return cljInt(-cast[int64](val))
+          return cljInt(cast[int64](val))
       except CatchableError:
         return cljSymbol(tok)
 
@@ -285,15 +287,16 @@ proc readList(s: string, i: var int): CljVal =
       inc i
       break
     let form = readForm(s, i)
-    if form != nil:
-      if form.kind == ckList and form.items.len == 2 and
-         form.items[0].kind == ckSymbol and form.items[0].symName == "splice-unwrap":
-        let inner = form.items[1]
-        if inner.kind == ckVector:
-          for item in inner.items:
-            items.add(item)
-      else:
-        items.add(form)
+    if form == nil:
+      continue
+    if form.kind == ckList and form.items.len == 2 and
+       form.items[0].kind == ckSymbol and form.items[0].symName == "splice-unwrap":
+      let inner = form.items[1]
+      if inner.kind == ckVector:
+        for item in inner.items:
+          items.add(item)
+    else:
+      items.add(form)
   return cljList(items)
 
 proc readVector(s: string, i: var int): CljVal =
@@ -330,13 +333,18 @@ proc readMap(s: string, i: var int): CljVal =
       break
     let key = readForm(s, i)
     if key == nil:
+      # Reader conditional returned nil for key; skip associated value
+      skipWhitespaceAndComments(s, i)
+      if i < s.len and s[i] != '}':
+        discard readForm(s, i)
       continue
     skipWhitespaceAndComments(s, i)
     if i >= s.len or s[i] == '}':
       raise newException(ReaderError, "Map must have even number of forms")
     let val = readForm(s, i)
     if val == nil:
-      raise newException(ReaderError, "Map value cannot be nil")
+      # Reader conditional returned nil for value; skip this pair
+      continue
     pairs.add((key, val))
   return cljMapFromPairs(pairs)
 
@@ -361,6 +369,16 @@ proc readDispatch(s: string, i: var int): CljVal =
     raise newException(ReaderError, "Unexpected end after #")
   let c = s[i]
   case c
+  of '#':
+    inc i  # skip second '#'
+    let form = readForm(s, i)
+    if form != nil and form.kind == ckSymbol:
+      case form.symName
+      of "Inf": return cljFloat(Inf)
+      of "-Inf": return cljFloat(-Inf)
+      of "NaN": return cljFloat(NaN)
+      else: discard
+    return form
   of '{':
     return readSet(s, i)
   of '(':
@@ -390,7 +408,6 @@ proc readDispatch(s: string, i: var int): CljVal =
     return cljString(regexStr)
   of 'u':
     # #uuid"..." — read as string
-    inc i
     if i + 4 < s.len and s[i..i+3] == "uuid":
       i += 4
       while i < s.len and s[i] == ' ': inc i
@@ -407,37 +424,45 @@ proc readDispatch(s: string, i: var int): CljVal =
     # Reader conditional: #?(:clj expr :cljs expr :default expr)
     # Read the next char - if '@' it's splicing version #?@
     var isSplice = false
-    var savedI = i
     inc i
     if i < s.len and s[i] == '@':
       isSplice = true
       inc i
-    else:
-      i = savedI
-      inc i  # skip '?'
     let form = readForm(s, i)
     if form == nil:
       return nil
     if form.kind != ckList:
       return nil
     var items = form.items
+    var cljVal: CljVal = nil
     var defaultVal: CljVal = nil
-    var found = false
     var k = 0
     while k < items.len - 1:
-      if items[k].kind == ckKeyword and items[k].kwName == "default":
-        defaultVal = items[k + 1]
-        found = true
-        break
+      let isKeyword = items[k].kind == ckKeyword
+      let isSym = items[k].kind == ckSymbol
+      if isKeyword or isSym:
+        let name = if isKeyword: items[k].kwName else: items[k].symName
+        case name
+        of "clj":
+          cljVal = items[k + 1]
+        of "default":
+          defaultVal = items[k + 1]
+        else: discard
       k += 2
-    if not found:
+    var resultVal: CljVal = nil
+    if cljVal != nil:
+      resultVal = cljVal
+    elif defaultVal != nil:
+      resultVal = defaultVal
+    else:
       return nil
-    if isSplice and defaultVal != nil and defaultVal.kind == ckVector:
-      # Return the vector items as a splice marker
-      return cljList(@[cljSymbol("splice-unwrap"), defaultVal])
-    return defaultVal
+    if isSplice and resultVal != nil and resultVal.kind == ckVector:
+      return cljList(@[cljSymbol("splice-unwrap"), resultVal])
+    return resultVal
   else:
-    raise newException(ReaderError, "Unknown dispatch macro: #" & c)
+    # Unknown dispatch macro: skip the next form and return nil
+    discard readForm(s, i)
+    return nil
 
 proc readWithMeta(s: string, i: var int): CljVal =
   inc i  # skip '^'
@@ -562,6 +587,14 @@ proc readAll*(s: string): seq[CljVal] =
     if i >= s.len:
       break
     let form = readForm(s, i)
-    if form != nil:
+    if form == nil:
+      continue
+    if form.kind == ckList and form.items.len == 2 and
+       form.items[0].kind == ckSymbol and form.items[0].symName == "splice-unwrap":
+      let inner = form.items[1]
+      if inner.kind == ckVector:
+        for item in inner.items:
+          forms.add(item)
+    else:
       forms.add(form)
   return forms
