@@ -1,6 +1,6 @@
 import cljnim_pvec
 import cljnim_pmap
-import strutils, sequtils, hashes, algorithm, os, osproc, locks, math, random
+import strutils, sequtils, hashes, algorithm, os, osproc, locks, math, random, re
 
 type
   CljKind* = enum
@@ -1338,10 +1338,6 @@ proc cljGet*(m: CljVal, key: CljVal): CljVal =
     else: cljNil()
   else: cljNil()
 
-proc cljGet*(args: seq[CljVal]): CljVal =
-  if args.len < 2: return cljNil()
-  cljGet(args[0], args[1])
-
 proc cljGetDefault*(m: CljVal, key: CljVal, default: CljVal): CljVal =
   if m.isNil: return default
   case m.kind
@@ -1350,6 +1346,13 @@ proc cljGetDefault*(m: CljVal, key: CljVal, default: CljVal): CljVal =
     if pmapContains(m.setData, key, hash(key), cljEq): key
     else: default
   else: default
+
+proc cljGet*(args: seq[CljVal]): CljVal =
+  if args.len < 2: return cljNil()
+  if args.len >= 3:
+    cljGetDefault(args[0], args[1], args[2])
+  else:
+    cljGet(args[0], args[1])
 
 proc cljExInfo*(msg: CljVal, data: CljVal): CljVal =
   var ex = newException(ExInfo, cljStr(msg))
@@ -1663,10 +1666,22 @@ proc cljStrJoin*(args: seq[CljVal]): CljVal =
 
 proc cljStrSplit*(s: CljVal, sep: CljVal): CljVal =
   if s.kind != ckString: raise newException(CatchableError, "split requires a string")
-  let parts = s.strVal.split(cljStr(sep))
+  let sepStr = cljStr(sep)
+  var parts: seq[string]
+  # Check if pattern looks like regex (contains special chars)
+  if sepStr.contains(re"[\\^$.*+?{}()\[\]|]"):
+    try:
+      let regex = re(sepStr)
+      parts = s.strVal.split(regex)
+    except CatchableError:
+      # Fallback to string split if regex is invalid
+      parts = s.strVal.split(sepStr)
+  else:
+    parts = s.strVal.split(sepStr)
   var items: seq[CljVal] = @[]
   for p in parts:
-    items.add(cljString(p))
+    if p.len > 0:  # Skip empty strings from split
+      items.add(cljString(p))
   cljList(items)
 
 proc cljStrReplace*(s: CljVal, match: CljVal, replacement: CljVal): CljVal =

@@ -40,11 +40,13 @@ suite "Emitter - Basic Values":
     check code == "cljKeyword(\"foo\")"
 
   test "emit symbol":
+    registerGlobal("x")
     let v = cljSymbol("x")
     let code = emitExpr(v)
     check code == "x"
 
   test "emit mangled symbol":
+    registerGlobal("my-var")
     let v = cljSymbol("my-var")
     let code = emitExpr(v)
     check code == "my_var"
