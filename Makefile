@@ -27,6 +27,7 @@ check: build test
 	./cljnim run examples/core.clj
 	./cljnim run examples/interop.clj
 	./cljnim run examples/macros.clj
+	./cljnim run examples/jsonista.clj
 
 run-example: build
 	./cljnim run examples/hello.clj

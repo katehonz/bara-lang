@@ -15,3 +15,14 @@ test_eval
 test_macros
 test_ai_assist
 
+
+# Artifacts / temp files
+-o
+=0.4.0
+__pycache__/
+test_single_debug.py
+
+# Binaries
+src/tui_config
+experiments/native-lib/test_client/test_client
+experiments/wasm/tools/zig/

@@ -363,6 +363,11 @@ proc runtimeName(op: string): string =
   of "ref-set": "cljRefSet"
   of "dosync": "cljDosync"
   of "alter": "cljAlter"
+  # ---- JSON operations (jsonista-style) ----
+  of "json/write-value-as-string": "cljJsonWriteString"
+  of "json/read-value": "cljJsonReadString"
+  of "json/write-value-to-file": "cljJsonWriteFile"
+  of "json/read-value-from-file": "cljJsonReadFile"
   else: ""
 
 proc emitFnAsProc(items: seq[CljVal], indent: int): string =
@@ -1842,7 +1847,9 @@ proc emitSpecialForm(items: seq[CljVal], indent: int): string =
                              "require", "eval", "resolve", "random-uuid",
                              "vreset!", "restart-agent", "with-out-str",
                               "System/getProperty",
-                              "dosync", "alter"]
+                              "dosync", "alter",
+                              "json/write-value-as-string", "json/read-value",
+                              "json/write-value-to-file", "json/read-value-from-file"]
 
       var call: string
       if variadic:
