@@ -26,7 +26,7 @@ suite "Prompt Building":
   test "buildGenerationPrompt includes description":
     let prompt = buildGenerationPrompt("reverse a list")
     check "reverse a list" in prompt
-    check "Clojure" in prompt
+    check "Bara Lang" in prompt
 
   test "buildOptimizationPrompt includes code":
     let prompt = buildOptimizationPrompt("(reduce + [1 2 3])")
