@@ -4,7 +4,7 @@
 
 ## What is this project?
 
-**Clojure/Nim** is a Clojure dialect that compiles to Nim, then to C, then to native binaries.
+**Bara Lang** is a Clojure dialect that compiles to Nim, then to C, then to native binaries.
 
 Current state: **Working compiler + REPL + macro system + file/git ops + Nim interop.**
 

@@ -1,4 +1,4 @@
-; C FFI — Достъп до C функции директно от Clojure
+; C FFI — Достъп до C функции директно от Bara Lang
 ; (c-fn sin "math.h" :double [:double])
 ; Това генерира Nim proc с {.importc.} pragma
 

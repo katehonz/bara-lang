@@ -1,4 +1,4 @@
-# WASM-friendly wrappers around Clojure-generated code
+# WASM-friendly wrappers around Bara Lang-generated code
 # Uses Emscripten FFI: cint → JS number, cstring → JS string
 
 import cljnim_runtime

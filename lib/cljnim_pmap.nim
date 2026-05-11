@@ -1,5 +1,5 @@
 # Persistent Map — Hash Array Mapped Trie (HAMT)
-# Clojure-style 32-way branching with structural sharing
+# Bara Lang-style 32-way branching with structural sharing
 # Takes pre-computed hashes and equality functions from callers
 
 import hashes

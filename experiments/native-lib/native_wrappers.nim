@@ -1,9 +1,9 @@
-# C-friendly wrappers around Clojure-generated code
+# C-friendly wrappers around Bara Lang-generated code
 # Exports plain C types (int, char*) instead of CljVal
 
 import cljnim_runtime
 
-# Import the generated Clojure functions
+# Import the generated Bara Lang functions
 include build/math
 
 proc c_square*(x: cint): cint {.exportc, dynlib.} =

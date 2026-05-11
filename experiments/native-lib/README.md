@@ -1,12 +1,12 @@
-# Clojure/Nim → Native Shared Library
+# Bara Lang → Native Shared Library
 
-Compile Clojure code to a C shared library (`.so` / `.dll` / `.dylib`).
+Compile Bara Lang code to a C shared library (`.so` / `.dll` / `.dylib`).
 
 ## Why?
 
-- **Embed Clojure in Python/Rust/Go/C** via FFI
+- **Embed Bara Lang in Python/Rust/Go/C** via FFI
 - **Tiny binaries** — no JVM overhead
-- **True C ABI** — call Clojure functions from any language
+- **True C ABI** — call Bara Lang functions from any language
 
 ## Quick Start
 

@@ -1,12 +1,12 @@
-# Clojure/Nim: Native Clojure
+# Bara Lang: Native Clojure
 
 > The same language you love. Compiled to native binaries. No JVM required.
 
 ---
 
-## What is Clojure/Nim?
+## What is Bara Lang?
 
-**Clojure/Nim** is a complete Clojure dialect that compiles to native machine code via the Nim compiler. It is not an interpreter — it is a real compiler with a full optimization pipeline:
+**Bara Lang** is a complete Clojure dialect that compiles to native machine code via the Nim compiler. It is not an interpreter — it is a real compiler with a full optimization pipeline:
 
 ```
 Your .clj file
@@ -26,7 +26,7 @@ The result is a single executable file, often under **1 MB**, that starts instan
 
 ### Why Native?
 
-| JVM Clojure | Clojure/Nim |
+| JVM Clojure | Bara Lang |
 |-------------|-------------|
 | Needs Java runtime installed | Self-contained binary |
 | ~2-5 second startup time | Instant startup |
@@ -112,7 +112,7 @@ The JSON REPL is designed for programmatic interaction. Every operation has stru
 
 ## AI-Powered Development
 
-Clojure/Nim is the first Clojure implementation built with AI assistance as a first-class feature.
+Bara Lang is the first Clojure implementation built with AI assistance as a first-class feature.
 
 ### Error Explanation
 
@@ -154,7 +154,7 @@ export DEEPSEEK_API_KEY="sk-..."
 
 ## `loop` / `recur`: Real TCO
 
-Unlike JVM Clojure (which uses `recur` to avoid stack overflow but still runs on a stack-based VM), Clojure/Nim compiles `loop`/`recur` to a native `while` loop:
+Unlike JVM Clojure (which uses `recur` to avoid stack overflow but still runs on a stack-based VM), Bara Lang compiles `loop`/`recur` to a native `while` loop:
 
 ```clojure
 (defn factorial [n]
@@ -170,7 +170,7 @@ This generates efficient C code with no function calls. It is **genuinely O(1) s
 
 ## Cross-Compilation Targets
 
-Clojure/Nim can target multiple platforms from the same source:
+Bara Lang can target multiple platforms from the same source:
 
 ### Native Binary (default)
 ```bash
@@ -202,7 +202,7 @@ This is something JVM Clojure simply cannot do.
 
 ## Persistent Data Structures
 
-Clojure/Nim implements real **Hash Array Mapped Trie (HAMT)** vectors and maps:
+Bara Lang implements real **Hash Array Mapped Trie (HAMT)** vectors and maps:
 
 ```clojure
 (def v (vector 1 2 3))
@@ -264,9 +264,9 @@ Threading macros, `when-let`, `cond`, `doto`, `some->` — all implemented as re
 
 ---
 
-## When to Use Clojure/Nim
+## When to Use Bara Lang
 
-| Use Case | Clojure/JVM | Clojure/Nim |
+| Use Case | Clojure/JVM | Bara Lang |
 |----------|-------------|-------------|
 | Large web services | ✅ | ⚠️ (early stage) |
 | CLI tools | ⚠️ (slow startup) | ✅ (instant) |
@@ -287,4 +287,4 @@ Threading macros, `when-let`, `cond`, `doto`, `some->` — all implemented as re
 
 ---
 
-*Clojure/Nim is proof that you do not need a virtual machine to write elegant, functional, immutable code. You just need a good compiler.*
+*Bara Lang is proof that you do not need a virtual machine to write elegant, functional, immutable code. You just need a good compiler.*

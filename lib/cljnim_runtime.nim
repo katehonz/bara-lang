@@ -481,7 +481,7 @@ proc cljNumEq*(args: seq[CljVal]): CljVal =
   cljBool(true)
 
 proc cljEqual*(a, b: CljVal): bool =
-  ## Clojure = equality: structural equality for all types, numeric equality for numbers
+  ## Bara Lang = equality: structural equality for all types, numeric equality for numbers
   if a.isNil and b.isNil: return true
   if a.isNil or b.isNil: return false
   if a.kind != b.kind:

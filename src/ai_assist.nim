@@ -1,4 +1,4 @@
-# AI Assistance for Clojure/Nim Compiler
+# AI Assistance for Bara Lang Compiler
 # Supports DeepSeek API and OpenAI-compatible APIs (Xiaomi MiMo, etc.)
 # API keys are read from environment variables — never hardcoded.
 
@@ -95,7 +95,7 @@ proc getCachedError*(errorMsg, fileName: string): string =
 
 proc buildErrorPrompt*(errorMsg, sourceCode, fileName: string): string =
   ## Build a prompt for the AI to analyze a compiler error
-  result = """You are an expert Clojure/Nim compiler assistant. The user got a compilation error.
+  result = """You are an expert Bara Lang compiler assistant. The user got a compilation error.
 
 **File:** """ & fileName & """
 
@@ -110,21 +110,21 @@ proc buildErrorPrompt*(errorMsg, sourceCode, fileName: string): string =
 ```
 
 Please explain the error in simple terms and suggest a fix. Keep your response under 200 words.
-If the error is in Clojure code, show the corrected Clojure snippet.
+If the error is in Bara Lang code, show the corrected Bara Lang snippet.
 Respond in the same language as the user's source code comments (Bulgarian or English).
 """
 
 proc buildGenerationPrompt*(description: string): string =
   ## Build a prompt for AI code generation
-  result = """You are an expert Clojure programmer. Generate a Clojure function based on this description:
+  result = """You are an expert Bara Lang programmer. Generate a Bara Lang function based on this description:
 
 """ & description & """
 
 Requirements:
-- Use idiomatic Clojure
+- Use idiomatic Bara Lang
 - Include docstring
 - Use loop/recur instead of recursion if possible
-- Return ONLY the Clojure code, no explanations
+- Return ONLY the Bara Lang code, no explanations
 """
 
 proc buildOptimizationPrompt*(code: string): string =
@@ -142,7 +142,7 @@ Consider:
 - Transients for batch operations
 - Parallelization opportunities (pmap, reducers)
 
-Keep response under 200 words. Return ONLY Clojure code suggestions, no explanations.
+Keep response under 200 words. Return ONLY Bara Lang code suggestions, no explanations.
 """
 
 proc buildDebugPrompt*(code: string, evalResult: string): string =
@@ -216,19 +216,19 @@ proc explainError*(errorMsg, sourceCode, fileName: string): AiResponse =
   return res
 
 proc generateCode*(description: string): AiResponse =
-  ## High-level helper: generate Clojure code from description
+  ## High-level helper: generate Bara Lang code from description
   let config = detectConfig()
   let prompt = buildGenerationPrompt(description)
   return callAiApi(config, prompt)
 
 proc optimizeCode*(code: string): AiResponse =
-  ## High-level helper: suggest optimizations for Clojure code
+  ## High-level helper: suggest optimizations for Bara Lang code
   let config = detectConfig()
   let prompt = buildOptimizationPrompt(code)
   return callAiApi(config, prompt)
 
 proc debugCode*(code: string, evalResult: string): AiResponse =
-  ## High-level helper: debug a Clojure expression and its result
+  ## High-level helper: debug a Bara Lang expression and its result
   let config = detectConfig()
   let prompt = buildDebugPrompt(code, evalResult)
   return callAiApi(config, prompt)

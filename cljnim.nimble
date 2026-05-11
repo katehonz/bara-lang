@@ -1,6 +1,6 @@
 # Package
 version       = "0.1.0"
-author        = "Clojure/Nim Team"
+author        = "Bara Lang Team"
 description   = "Clojure dialect compiling to Nim"
 license       = "MIT"
 srcDir        = "src"

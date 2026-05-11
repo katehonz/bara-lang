@@ -1,6 +1,6 @@
-# Clojure/Nim → WASM (via Emscripten)
+# Bara Lang → WASM (via Emscripten)
 
-Compile Clojure code to WebAssembly using Nim's Emscripten backend.
+Compile Bara Lang code to WebAssembly using Nim's Emscripten backend.
 
 ## Why?
 
@@ -31,7 +31,7 @@ Then open `www/index.html` in a browser.
 1. `cljnim compile-lib` — generates Nim with exported functions
 2. `nim c -d:emscripten` — compiles Nim to WASM + JS glue
 3. Browser loads `math.js` (glue) + `math.wasm` (WASM module)
-4. JS calls `_wasmSquare(7)` → WASM executes native Clojure code
+4. JS calls `_wasmSquare(7)` → WASM executes native Bara Lang code
 
 ## Future
 

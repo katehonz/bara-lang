@@ -1,9 +1,9 @@
-# JS-friendly wrappers around Clojure-generated code
+# JS-friendly wrappers around Bara Lang-generated code
 # These expose plain JS types (number, string) instead of CljVal
 
 import cljnim_runtime_js
 
-# Import the generated Clojure functions
+# Import the generated Bara Lang functions
 include build/math
 
 proc jsSquare*(x: int): int {.exportc.} =

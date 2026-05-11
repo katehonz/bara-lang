@@ -1,10 +1,10 @@
 ; AI-Native Tooling Demo
-; File and Git operations from Clojure
+; File and Git operations from Bara Lang
 
 (println "=== File Operations ===")
 
 ; Write a file
-(file/write "/tmp/ai_demo.txt" "Hello from Clojure/Nim AI!")
+(file/write "/tmp/ai_demo.txt" "Hello from Bara Lang AI!")
 
 ; Read it back
 (println (file/read "/tmp/ai_demo.txt"))

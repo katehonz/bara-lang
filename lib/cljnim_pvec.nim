@@ -1,5 +1,5 @@
 # Persistent Vector — Hash Array Mapped Trie
-# Clojure-style 32-way branching with structural sharing
+# Bara Lang-style 32-way branching with structural sharing
 
 type
   PVecNode*[T] = ref object

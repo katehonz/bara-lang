@@ -1,4 +1,4 @@
-# Simplified core.async for Clojure/Nim
+# Simplified core.async for Bara Lang
 # Provides channels with put!/take!/close! and go blocks
 import deques, locks
 

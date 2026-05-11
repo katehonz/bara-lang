@@ -1,4 +1,4 @@
-# Clojure/Nim — Test Suite Compliance Plan
+# Bara Lang — Test Suite Compliance Plan
 
 ## Current Status: 233/233 (100%)
 

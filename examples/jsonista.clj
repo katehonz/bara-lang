@@ -1,10 +1,10 @@
-; jsonista.clj — Production JSON library example for Clojure/Nim
+; jsonista.clj — Production JSON library example for Bara Lang
 ; Modeled after https://github.com/metosin/jsonista
 ; Replaces Java/Jackson dependencies with native Nim JSON performance
 ;
 ; This example demonstrates:
 ;   - Fast JSON encoding/decoding without JVM overhead
-;   - Keyword keys support (Clojure idiomatic)
+;   - Keyword keys support (Bara Lang idiomatic)
 ;   - File I/O
 ;   - Pretty printing
 ;   - Complex nested data structures

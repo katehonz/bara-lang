@@ -1,4 +1,4 @@
-# Minimal Clojure runtime for JavaScript target
+# Minimal Bara Lang runtime for JavaScript target
 # No C FFI, no threads, no processes — just plain Nim/JS
 
 type

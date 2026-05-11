@@ -1,11 +1,11 @@
-# Clojure/Nim → JavaScript
+# Bara Lang → JavaScript
 
-Compile Clojure code to JavaScript via Nim's JS backend.
+Compile Bara Lang code to JavaScript via Nim's JS backend.
 
 ## Why?
 
-- **No JVM** — Clojure in the browser without 50MB runtime
-- **No JavaScript** — write Clojure, get JS
+- **No JVM** — Bara Lang in the browser without 50MB runtime
+- **No JavaScript** — write Bara Lang, get JS
 - **Smaller than ClojureScript** — no Google Closure compiler needed
 
 ## Quick Start

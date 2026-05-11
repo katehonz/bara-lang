@@ -1,4 +1,4 @@
-# Clojure/Nim TUI — Terminal User Interface
+# Bara Lang TUI — Terminal User Interface
 # Fullscreen menu-driven interface for cljnim
 
 import std/os
@@ -72,7 +72,7 @@ proc runTui*() =
       illwillDeinit()
       showCursor()
       echo ""
-      echo "=== Starting Clojure/Nim REPL ==="
+      echo "=== Starting Bara Lang REPL ==="
       echo "Type :quit to return to TUI"
       echo ""
       var replState = initReplState(rmHuman)

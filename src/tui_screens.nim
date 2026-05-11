@@ -127,7 +127,7 @@ proc drawMainMenu*(tb: var TerminalBuffer, state: var ScreenState) =
   let h = terminalHeight()
 
   # Header
-  let title = "Clojure/Nim TUI"
+  let title = "Bara Lang TUI"
   tb.write(centerX(title, w), 1, fgCyan, title)
   tb.drawHorizLine(0, w - 1, 2, doubleStyle = true)
 
@@ -436,7 +436,7 @@ proc drawRun*(tb: var TerminalBuffer, state: var ScreenState) =
   let w = terminalWidth()
   let h = terminalHeight()
 
-  tb.write(centerX("Run Clojure File", w), 1, fgCyan, "Run Clojure File")
+  tb.write(centerX("Run Bara Lang File", w), 1, fgCyan, "Run Bara Lang File")
   tb.drawHorizLine(0, w - 1, 2, doubleStyle = true)
 
   let valX = 12
@@ -646,7 +646,7 @@ proc drawHelp*(tb: var TerminalBuffer, state: var ScreenState) =
   tb.drawHorizLine(0, w - 1, 2, doubleStyle = true)
 
   let helpText = @[
-    "Clojure/Nim TUI v0.1.0",
+    "Bara Lang TUI v0.1.0",
     "",
     "Navigation:",
     "  Arrow Keys / Tab  Navigate menus and fields",

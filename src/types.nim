@@ -1,4 +1,4 @@
-# Clojure Value Types (Compiler internal representation)
+# Bara Lang Value Types (Compiler internal representation)
 import sequtils, strutils
 
 type

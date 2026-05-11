@@ -1,12 +1,12 @@
-# Clojure/Nim: Native Clojure
+# Bara Lang: Native Clojure
 
 > Същият език, който обичаш. Компилиран до нативен код. Без JVM.
 
 ---
 
-## Какво е Clojure/Nim?
+## Какво е Bara Lang?
 
-**Clojure/Nim** е пълен диалект на Clojure, който се компилира до нативен машинен код през Nim компилатора. Това не е интерпретатор — това е истински компилатор с пълен pipeline за оптимизация:
+**Bara Lang** е пълен диалект на Clojure, който се компилира до нативен машинен код през Nim компилатора. Това не е интерпретатор — това е истински компилатор с пълен pipeline за оптимизация:
 
 ```
 Твоят .clj файл
@@ -26,7 +26,7 @@
 
 ### Защо native?
 
-| JVM Clojure | Clojure/Nim |
+| JVM Clojure | Bara Lang |
 |-------------|-------------|
 | Нуждае се от Java runtime | Самостоятелен бинарен файл |
 | ~2-5 секунди startup | Мигновен старт |
@@ -112,7 +112,7 @@ JSON REPL е проектиран за програмно взаимодейст
 
 ## AI-асистирана разработка
 
-Clojure/Nim е първата Clojure имплементация, в която AI асистенцията е първокласна функция.
+Bara Lang е първата Clojure имплементация, в която AI асистенцията е първокласна функция.
 
 ### Обяснение на грешки
 
@@ -154,7 +154,7 @@ export DEEPSEEK_API_KEY="sk-..."
 
 ## `loop` / `recur`: Истинска TCO
 
-За разлика от JVM Clojure (който използва `recur`, за да избегне stack overflow, но все пак работи върху stack-based VM), Clojure/Nim компилира `loop`/`recur` до native `while` цикъл:
+За разлика от JVM Clojure (който използва `recur`, за да избегне stack overflow, но все пак работи върху stack-based VM), Bara Lang компилира `loop`/`recur` до native `while` цикъл:
 
 ```clojure
 (defn factorial [n]
@@ -170,7 +170,7 @@ export DEEPSEEK_API_KEY="sk-..."
 
 ## Cross-Compilation Target-и
 
-Clojure/Nim може да таргетира множество платформи от един и същи изходен код:
+Bara Lang може да таргетира множество платформи от един и същи изходен код:
 
 ### Нативен бинарен файл (по подразбиране)
 ```bash
@@ -201,7 +201,7 @@ nim c -d:release --cpu:wasm32 --os:linux program.nim
 
 ## Persistent Структури от Данни
 
-Clojure/Nim имплементира истински **Hash Array Mapped Trie (HAMT)** вектори и карти:
+Bara Lang имплементира истински **Hash Array Mapped Trie (HAMT)** вектори и карти:
 
 ```clojure
 (def v (vector 1 2 3))
@@ -263,9 +263,9 @@ Threading макроси, `when-let`, `cond`, `doto`, `some->` — всички 
 
 ---
 
-## Кога да използваш Clojure/Nim
+## Кога да използваш Bara Lang
 
-| Use Case | Clojure/JVM | Clojure/Nim |
+| Use Case | Clojure/JVM | Bara Lang |
 |----------|-------------|-------------|
 | Големи уеб услуги | ✅ | ⚠️ (ранен етап) |
 | CLI инструменти | ⚠️ (бавен старт) | ✅ (мигновен) |
@@ -286,4 +286,4 @@ Threading макроси, `when-let`, `cond`, `doto`, `some->` — всички 
 
 ---
 
-*Clojure/Nim е доказателство, че не ти трябва виртуална машина, за да пишеш елегантен, функционален, immutable код. Трябва ти само добър компилатор.*
+*Bara Lang е доказателство, че не ти трябва виртуална машина, за да пишеш елегантен, функционален, immutable код. Трябва ти само добър компилатор.*

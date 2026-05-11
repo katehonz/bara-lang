@@ -31,7 +31,7 @@ run_aot_bench() {
   echo ""
   
   # Pre-compiled native binary
-  echo "  [Clojure/Nim AOT]"
+  echo "  [Bara Lang AOT]"
   local nim_total=0
   local nim_times=()
   for ((i=1; i<=runs; i++)); do
@@ -71,7 +71,7 @@ run_aot_bench() {
     
     if [ $nim_avg -gt 0 ]; then
       local speedup=$((jvm_avg / nim_avg))
-      echo "  => Clojure/Nim AOT is ${speedup}x FASTER (avg)"
+      echo "  => Bara Lang AOT is ${speedup}x FASTER (avg)"
     fi
   else
     echo "  [JVM Clojure] — not installed"

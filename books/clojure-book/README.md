@@ -1,10 +1,10 @@
-# Clojure/Nim — The Native Clojure Book
+# Bara Lang — The Native Clojure Book
 
 > A practical guide to Clojure that compiles to native binaries. No JVM required.
 
 ## What You Will Learn
 
-This book teaches **Clojure** through the lens of **Clojure/Nim** — a real compiler that turns your Clojure code into native machine code via Nim and C.
+This book teaches **Clojure** through the lens of **Bara Lang** — a real compiler that turns your Clojure code into native machine code via Nim and C.
 
 You do not need Java. You do not need Leiningen. You need Nim, a C compiler, and curiosity.
 
@@ -16,7 +16,7 @@ You do not need Java. You do not need Leiningen. You need Nim, a C compiler, and
 | [02 — Advanced](en/02-advanced.md) | Transducers, specs, parallelism, performance | Write code that scales. |
 | [03 — Tooling](en/03-tooling.md) | Project structure, deps, testing, debugging | Ship reliable software. |
 | [04 — Recipes](en/04-recipes.md) | Common patterns, state management, APIs | Copy-paste solutions that work. |
-| **[05 — Clojure/Nim](en/05-clojure-nim.md)** | **Native compilation, AI integration, JSON REPL, WASM** | **What makes this dialect unique.** |
+| **[05 — Bara Lang](en/05-bara-lang.md)** | **Native compilation, AI integration, JSON REPL, WASM** | **What makes this dialect unique.** |
 
 ## Quick Start
 
@@ -29,7 +29,7 @@ make build && make check
 
 ## Running the Examples
 
-Most examples work in any Clojure REPL. Chapter 5 examples are specific to Clojure/Nim:
+Most examples work in any Clojure REPL. Chapter 5 examples are specific to Bara Lang:
 
 ```bash
 # Human REPL
@@ -53,9 +53,9 @@ Most examples work in any Clojure REPL. Chapter 5 examples are specific to Cloju
 ## Stats
 
 - **8 chapters** (4 core + 4 translated)
-- **1 new chapter** on Clojure/Nim (native compilation, AI, cross-targets)
-- **All code tested** against Clojure/Nim v0.1.0
+- **1 new chapter** on Bara Lang (native compilation, AI, cross-targets)
+- **All code tested** against Bara Lang v0.1.0
 
 ---
 
-*This book is maintained as part of the Clojure/Nim project.*
+*This book is maintained as part of the Bara Lang project.*

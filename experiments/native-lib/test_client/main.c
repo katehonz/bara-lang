@@ -12,13 +12,13 @@ extern void NimMain(void);
 int main(void) {
     NimMain();
 
-    printf("=== Clojure/Nim Native Library Test ===\n\n");
+    printf("=== Bara Lang Native Library Test ===\n\n");
 
     printf("c_square(7) = %d\n", c_square(7));
     printf("c_add(10, 20) = %d\n", c_add(10, 20));
     printf("c_factorial(5) = %d\n", c_factorial(5));
     printf("c_greet(\"World\") = %s\n", c_greet("World"));
 
-    printf("\nAll tests passed! Clojure in a .so file.\n");
+    printf("\nAll tests passed! Bara Lang in a .so file.\n");
     return 0;
 }

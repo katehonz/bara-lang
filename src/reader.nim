@@ -1,4 +1,4 @@
-# Clojure Reader (EDN subset)
+# Bara Lang Reader (EDN subset)
 import strutils
 import types
 
