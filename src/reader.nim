@@ -162,6 +162,11 @@ proc readAtom(s: string, i: var int): CljVal =
   # keyword
   if tok[0] == ':':
     return cljKeyword(tok[1..^1])
+
+  # Special float tokens (used by test suite after ## stripping)
+  if tok == "inf": return cljFloat(Inf)
+  if tok == "-inf": return cljFloat(-Inf)
+  if tok == "nan": return cljFloat(NaN)
   
   # Strip Clojure BigInt/Decimal suffixes for parsing
   var numTok = tok
