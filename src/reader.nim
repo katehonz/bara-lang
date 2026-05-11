@@ -450,10 +450,10 @@ proc readDispatch(s: string, i: var int): CljVal =
         else: discard
       k += 2
     var resultVal: CljVal = nil
-    if cljVal != nil:
-      resultVal = cljVal
-    elif defaultVal != nil:
+    if defaultVal != nil:
       resultVal = defaultVal
+    elif cljVal != nil:
+      resultVal = cljVal
     else:
       return nil
     if isSplice and resultVal != nil and resultVal.kind == ckVector:
