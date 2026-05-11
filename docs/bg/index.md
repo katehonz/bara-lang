@@ -1,4 +1,4 @@
-# Clojure/Nim Документация
+# Bara Lang Документация
 
 > Clojure диалект, който се компилира до Nim → C → native бинарни файлове.
 > **Единствената самостоятелна Clojure имплементация, напълно независима от Java екосистемата.**
@@ -17,16 +17,16 @@
 - **AI Интеграция:** DeepSeek API, OpenAI-compatible, Xiaomi MiMo
 - **Test Suite:** [Съвместимост с Clojure Test Suite](07-clojure-test-suite.md) — между-диалектно тестване за съответствие
 
-## Защо Clojure/Nim?
+## Защо Bara Lang?
 
-За разлика от всеки друг Clojure диалект, Clojure/Nim има **нула зависимост от Java екосистемата** — нито JVM, нито GraalVM, нито Google Closure Compiler, нито Java стандартна библиотека.
+За разлика от всеки друг Clojure диалект, Bara Lang има **нула зависимост от Java екосистемата** — нито JVM, нито GraalVM, нито Google Closure Compiler, нито Java стандартна библиотека.
 
 | Диалект | Зависимост от Java екосистемата |
 |---------|--------------------------------|
 | Clojure (JVM) | Пълна — работи върху JVM |
 | ClojureScript | Голяма — Google Closure Compiler |
 | Babashka | Средна — GraalVM native-image |
-| **Clojure/Nim** | **Никаква — напълно самостоятелен** |
+| **Bara Lang** | **Никаква — напълно самостоятелен** |
 
 ### Уникални предимства
 

@@ -5,7 +5,7 @@
 
 # Съвместимост с Clojure Test Suite
 
-Clojure/Nim участва в между-диалектния **[jank-lang/clojure-test-suite](https://github.com/jank-lang/clojure-test-suite)** — стандартният Clojure тестови пакет за съответствие, който валидира поведението на всички Clojure диалекти.
+Bara Lang участва в между-диалектния **[jank-lang/clojure-test-suite](https://github.com/jank-lang/clojure-test-suite)** — стандартният Clojure тестови пакет за съответствие, който валидира поведението на всички Clojure диалекти.
 
 ## Поддържани диалекти
 
@@ -18,7 +18,7 @@ Clojure Test Suite се поддържа официално за следнит�
 | Babashka | ✅ Официален | GraalVM native-image |
 | Clojure CLR | ✅ Официален | .NET CLR |
 | Basilisp | ✅ Официален | Python |
-| **Clojure/Nim** | 🚀 Кандидат | **Nim → C → Native** |
+| **Bara Lang** | 🚀 Кандидат | **Nim → C → Native** |
 
 ## Бърз старт
 
@@ -66,7 +66,7 @@ python3 test_single.py
 
 ## Обработка на Reader Conditionals
 
-`test_single.py` на Clojure/Nim предварително обработва `.cljc` файловете, като премахва `#?` и `#?@` reader conditionals и извлича `:default` клона:
+`test_single.py` на Bara Lang предварително обработва `.cljc` файловете, като премахва `#?` и `#?@` reader conditionals и извлича `:default` клона:
 
 ```clojure
 ;; Преди
@@ -86,7 +86,7 @@ python3 test_single.py
 
 ## Текущ обхват на тестовете
 
-Тестовият пакет покрива **212+ функции от `clojure.core`** и **8 функции от `clojure.string`**. Clojure/Nim работи към пълно съответствие.
+Тестовият пакет покрива **212+ функции от `clojure.core`** и **8 функции от `clojure.string`**. Bara Lang работи към пълно съответствие.
 
 Вижте [Roadmap](06-roadmap.md) за статуса на имплементацията.
 
@@ -103,7 +103,7 @@ python3 test_single.py
 | Babashka | [babashka.md](https://github.com/jank-lang/clojure-test-suite/blob/main/doc/babashka.md) |
 | Clojure CLR | [clojureclr.md](https://github.com/jank-lang/clojure-test-suite/blob/main/doc/clojureclr.md) |
 | Basilisp | [basilisp.md](https://github.com/jank-lang/clojure-test-suite/blob/main/doc/basilisp.md) |
-| **Clojure/Nim** | **Този документ** |
+| **Bara Lang** | **Този документ** |
 
 ---
 

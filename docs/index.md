@@ -1,4 +1,4 @@
-# Clojure/Nim Documentation
+# Bara Lang Documentation
 
 > A Clojure dialect that compiles to Nim → C → native binaries.
 

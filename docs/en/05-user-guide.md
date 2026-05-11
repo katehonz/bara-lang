@@ -3,7 +3,7 @@
 
 ---
 
-# Clojure/Nim User Guide
+# Bara Lang User Guide
 
 ## Installation
 
@@ -48,7 +48,7 @@ Shows the Clojure AST as S-expressions.
 ./cljnim repl --json
 ```
 
-## Writing Clojure/Nim Programs
+## Writing Bara Lang Programs
 
 ### Basic Syntax
 ```clojure
