@@ -17,6 +17,7 @@ type
 
   DepsFile* = object
     deps*: seq[Dependency]
+    paths*: seq[string]
 
   DepsError* = object of CatchableError
 
@@ -103,6 +104,11 @@ proc parseDepsFile*(filePath: string): DepsFile =
   for (pk, pv) in pairs:
     if pk == "deps":
       result.deps = parseDepsMap(pv)
+    elif pk == "paths":
+      if pv.kind == ckVector:
+        for p in pv.items:
+          if p.kind == ckString:
+            result.paths.add(p.strVal)
 
 proc depsDir*(projectDir: string): string =
   ## Return the .deps directory path for a project
@@ -139,6 +145,11 @@ proc gitCheckout*(repoDir, sha: string): bool =
 proc resolveDeps*(depsFile: DepsFile, projectDir: string): seq[string] =
   ## Download/resolve all dependencies and return search paths
   result = @[]
+  # Add :paths from deps.edn
+  for p in depsFile.paths:
+    let absPath = if p.isAbsolute: p else: projectDir / p
+    if dirExists(absPath):
+      result.add(absPath)
   for dep in depsFile.deps:
     case dep.kind
     of dkLocal:
