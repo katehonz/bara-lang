@@ -1,7 +1,4 @@
-
 [← Back to Index](index.md)
-
----
 
 # AI-First Design Philosophy
 

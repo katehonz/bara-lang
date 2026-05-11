@@ -7,7 +7,7 @@
 
 | 🇬🇧 English | 🇧🇬 Български |
 |------------|-------------|
-| [English Documentation](en/index.md) | [Българска Документация](bg/index.md) |
+| [English Documentation](index.md) | [Българска Документация](../bg/index.md) |
 
 ## Quick Links
 
@@ -16,6 +16,18 @@
 - **Tests:** 276+ tests across 8 test suites
 - **AI Integration:** DeepSeek API, OpenAI-compatible, Xiaomi MiMo
 - **Test Suite:** [Clojure Test Suite Compatibility](07-clojure-test-suite.md) — cross-dialect compliance testing
+
+## Documentation
+
+| # | Topic | File |
+|---|-------|------|
+| 1 | Getting Started | [01-getting-started.md](01-getting-started.md) |
+| 2 | Architecture | [02-architecture.md](02-architecture.md) |
+| 3 | AI Integration | [03-ai-integration.md](03-ai-integration.md) |
+| 4 | API Reference | [04-api-reference.md](04-api-reference.md) |
+| 5 | User Guide | [05-user-guide.md](05-user-guide.md) |
+| 6 | Roadmap | [06-roadmap.md](06-roadmap.md) |
+| 7 | Clojure Test Suite | [07-clojure-test-suite.md](07-clojure-test-suite.md) |
 
 ## Why Bara Lang?
 

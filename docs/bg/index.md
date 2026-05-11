@@ -7,7 +7,7 @@
 
 | 🇧🇬 Български | 🇬🇧 English |
 |-------------|------------|
-| [Българска Документация](bg/index.md) | [English Documentation](en/index.md) |
+| [Българска Документация](index.md) | [English Documentation](../en/index.md) |
 
 ## Бързи връзки
 
@@ -16,6 +16,18 @@
 - **Тестове:** 276+ теста в 8 тестови пакета
 - **AI Интеграция:** DeepSeek API, OpenAI-compatible, Xiaomi MiMo
 - **Test Suite:** [Съвместимост с Clojure Test Suite](07-clojure-test-suite.md) — между-диалектно тестване за съответствие
+
+## Документация
+
+| # | Тема | Файл |
+|---|------|------|
+| 1 | Първи стъпки | [01-getting-started.md](01-getting-started.md) |
+| 2 | Архитектура | [02-architecture.md](02-architecture.md) |
+| 3 | AI Интеграция | [03-ai-integration.md](03-ai-integration.md) |
+| 4 | API Справочник | [04-api-reference.md](04-api-reference.md) |
+| 5 | Ръководство за потребителя | [05-user-guide.md](05-user-guide.md) |
+| 6 | Пътна карта | [06-roadmap.md](06-roadmap.md) |
+| 7 | Clojure Test Suite | [07-clojure-test-suite.md](07-clojure-test-suite.md) |
 
 ## Защо Bara Lang?
 
