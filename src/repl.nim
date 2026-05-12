@@ -155,8 +155,10 @@ proc evalForm*(state: var ReplState, formStr: string): JsonNode =
               parsed.items[0].kind == ckSymbol and
               parsed.items[0].symName in ["def", "defn"]
 
+  # Macro-expand before evaluating
+  let expanded = macroexpand(parsed)
   # Try in-memory evaluation first (fast path)
-  let evalResult = evalAst(parsed, state.evalEnv)
+  let evalResult = evalAst(expanded, state.evalEnv)
   if evalResult.ok:
     let elapsed = (epochTime() - startTime) * 1000
 
