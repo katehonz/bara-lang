@@ -1,6 +1,6 @@
 # Bara Lang — AI-First Compiler
-import os, osproc, strutils, times
-import reader, emitter, types, repl, macros, deps, ai_assist, tui
+import os, osproc, strutils, times, tables
+import reader, emitter, types, repl, macros, deps, ai_assist, tui, project
 
 var libPathOverride* = ""
 
@@ -65,7 +65,7 @@ proc extractRequires(forms: seq[CljVal]): seq[(string, string)] =
     walk(form)
   return res
 
-proc compileFileInternal(inputPath: string, outputPath: string, extraPaths: seq[string] = @[], libMode: bool = false) =
+proc compileFileInternal(inputPath: string, outputPath: string, extraPaths: seq[string] = @[], libMode: bool = false, entryProcName: string = "", libs: Table[string, string] = initTable[string, string]()) =
   let source = readFile(inputPath)
   let forms = reader.readAll(source)
 
@@ -88,10 +88,17 @@ proc compileFileInternal(inputPath: string, outputPath: string, extraPaths: seq[
   var allForms: seq[CljVal] = @[]
   var visited: seq[string] = @[]
   var nsAliases: seq[(string, string)] = @[]  # (alias, namespace)
+  var libImports: seq[string] = @[]
   
   proc resolveFile(nsName: string) =
     if nsName in visited: return
     visited.add(nsName)
+    if libs.hasKey(nsName):
+      # Use pre-compiled lib module instead of inlining
+      let nimModule = libs[nsName]
+      if nimModule notin libImports:
+        libImports.add(nimModule)
+      return
     let path = resolveNsToPath(nsName, searchPaths)
     if path.len == 0:
       stderr.writeLine("Warning: Cannot find file for namespace: " & nsName)
@@ -118,13 +125,37 @@ proc compileFileInternal(inputPath: string, outputPath: string, extraPaths: seq[
   # Set namespace aliases in emitter
   emitter.setNsAliases(nsAliases)
   
+  # Set lib prefixes for qualified name resolution
+  var libPrefixes: seq[string] = @[]
+  for (alias, nsName) in nsAliases:
+    if libs.hasKey(nsName):
+      libPrefixes.add(alias)
+  emitter.setLibNsPrefixes(libPrefixes)
+  
   # Add current file's forms (skip ns declaration)
   for f in forms:
     if not (f.kind == ckList and f.items.len >= 1 and
             f.items[0].kind == ckSymbol and f.items[0].symName == "ns"):
       allForms.add(f)
   
-  let nimCode = if libMode: emitter.emitProgramLib(allForms) else: emitter.emitProgram(allForms)
+  let oldEntryProc = emitter.emitEntryProcName
+  if entryProcName.len > 0:
+    emitter.emitEntryProcName = entryProcName
+  var nimCode = if libMode: emitter.emitProgramLib(allForms) else: emitter.emitProgram(allForms)
+  emitter.emitEntryProcName = oldEntryProc
+
+  # Insert lib imports into generated Nim code
+  if libImports.len > 0:
+    var lines = nimCode.splitLines()
+    var insertIdx = 0
+    for i, line in lines:
+      if line.startsWith("import "):
+        insertIdx = i + 1
+    for imp in libImports:
+      lines.insert("from " & imp & " import nil", insertIdx)
+      insertIdx.inc
+    nimCode = lines.join("\n")
+
   writeFile(outputPath, nimCode)
   echo "Generated: ", outputPath
 
@@ -154,6 +185,269 @@ proc makeTempDir(): string =
   let ts = epochTime().int
   result = getTempDir() / "cljnim_build_" & $pid & "_" & $ts
   createDir(result)
+
+proc sanitizeNimIdent(name: string): string =
+  ## Sanitize a project/bin name to valid Nim module name
+  result = ""
+  for c in name:
+    case c
+    of '-': result.add('_')
+    of 'a'..'z', 'A'..'Z', '0'..'9', '_': result.add(c)
+    else: result.add('_')
+  if result.len == 0:
+    result = "bin"
+
+proc buildLibs(proj: Project, includeExamples: bool, nimDir: string): Table[string, string] =
+  ## Discover and compile all project-local libraries required by bin files.
+  ## Returns mapping: namespace -> nim module name
+  result = initTable[string, string]()
+  var entries = proj.bins
+  if includeExamples:
+    entries.add(proj.examples)
+
+  var visited: seq[string] = @[]
+  var queue: seq[string] = @[]
+  let searchPaths = @[proj.rootDir, proj.rootDir / "lib"]
+
+  # Collect all required namespaces from bin files
+  for entry in entries:
+    let inputPath = proj.rootDir / entry.path
+    if not fileExists(inputPath): continue
+    let forms = reader.readAll(readFile(inputPath))
+    let requires = extractRequires(forms)
+    for (nsName, _) in requires:
+      if nsName notin queue:
+        queue.add(nsName)
+
+  # Iteratively process queue, adding transitive dependencies
+  var i = 0
+  while i < queue.len:
+    let nsName = queue[i]
+    i.inc
+    if nsName in visited: continue
+    visited.add(nsName)
+
+    let path = resolveNsToPath(nsName, searchPaths)
+    if path.len == 0 or not path.startsWith(proj.rootDir):
+      continue  # External dependency, skip
+
+    let forms = reader.readAll(readFile(path))
+    let requires = extractRequires(forms)
+    for (depNs, _) in requires:
+      if depNs notin queue:
+        queue.add(depNs)
+
+  # Compile libs in dependency order (simple topological sort)
+  var remaining = visited
+  while remaining.len > 0:
+    var madeProgress = false
+    var nextRemaining: seq[string] = @[]
+
+    for nsName in remaining:
+      let path = resolveNsToPath(nsName, searchPaths)
+      if path.len == 0 or not path.startsWith(proj.rootDir):
+        continue
+
+      let forms = reader.readAll(readFile(path))
+      let requires = extractRequires(forms)
+
+      var allDepsReady = true
+      var depLibs = initTable[string, string]()
+      for (depNs, _) in requires:
+        if depNs == nsName: continue
+        if result.hasKey(depNs):
+          depLibs[depNs] = result[depNs]
+        else:
+          let depPath = resolveNsToPath(depNs, searchPaths)
+          if depPath.len > 0 and depPath.startsWith(proj.rootDir):
+            allDepsReady = false
+            break
+
+      if allDepsReady:
+        madeProgress = true
+        let nimName = "lib_" & sanitizeNimIdent(nsName.replace(".", "_").replace("-", "_"))
+        let nimPath = nimDir / nimName & ".nim"
+        if not fileExists(nimPath):
+          echo "Building lib: ", nsName, " → ", nimPath
+          compileFileInternal(path, nimPath, @[], true, "", depLibs)
+        result[nsName] = nimName
+      else:
+        nextRemaining.add(nsName)
+
+    if not madeProgress and nextRemaining.len > 0:
+      # Circular dependency or bug, force compile first remaining
+      let nsName = nextRemaining[0]
+      nextRemaining.delete(0)
+      let path = resolveNsToPath(nsName, searchPaths)
+      if path.len > 0 and path.startsWith(proj.rootDir):
+        let nimName = "lib_" & sanitizeNimIdent(nsName.replace(".", "_").replace("-", "_"))
+        let nimPath = nimDir / nimName & ".nim"
+        if not fileExists(nimPath):
+          echo "Building lib (forced): ", nsName, " → ", nimPath
+          compileFileInternal(path, nimPath, @[], true, "", initTable[string, string]())
+        result[nsName] = nimName
+
+    remaining = nextRemaining
+
+proc buildBin(proj: Project, bin: project.BinEntry, outputDir: string, nimDir: string, nimcacheDir: string, release: bool, libs: Table[string, string]) =
+  let inputPath = proj.rootDir / bin.path
+  let nimName = "bin_" & sanitizeNimIdent(bin.name)
+  let nimPath = nimDir / nimName & ".nim"
+  let binPath = outputDir / bin.name
+
+  if not fileExists(inputPath):
+    stderr.writeLine("Warning: Bin file not found: " & inputPath)
+    return
+
+  echo "Building bin: ", bin.name, " → ", binPath
+
+  # Set entry proc name so mono can call it later
+  let oldEntryProc = emitter.emitEntryProcName
+  emitter.emitEntryProcName = "clj_main_" & sanitizeNimIdent(bin.name)
+  defer: emitter.emitEntryProcName = oldEntryProc
+
+  compileFileInternal(inputPath, nimPath, @[], false, "", libs)
+
+  let libPath = getLibPath()
+  let compilerLib = getAppDir() / "lib"
+  var cmd = "nim c"
+  if release:
+    cmd.add(" -d:release")
+  if dirExists(compilerLib) and compilerLib != libPath:
+    cmd.add(" --path:" & quoteShell(compilerLib))
+  cmd.add(" --path:" & quoteShell(libPath))
+  cmd.add(" --path:" & quoteShell(nimDir))
+  cmd.add(" --nimcache:" & quoteShell(nimcacheDir))
+  cmd.add(" -o:" & quoteShell(binPath) & " " & quoteShell(nimPath))
+  echo "  ", cmd
+  let (output, exitCode) = execCmdEx(cmd)
+  if exitCode != 0:
+    stderr.writeLine("Compilation failed for ", bin.name)
+    stderr.writeLine(output)
+    quit(1)
+  echo "  ✓ ", binPath
+
+proc buildProject(proj: Project, release: bool, includeExamples: bool) =
+  let targetDir = proj.rootDir / "target"
+  let nimDir = targetDir / "nim"
+  let binDir = targetDir / "bin"
+  let nimcacheDir = targetDir / "nimcache"
+  createDir(nimDir)
+  createDir(binDir)
+  createDir(nimcacheDir)
+
+  echo "Building project: ", proj.name, " v", proj.version
+  echo "  Root: ", proj.rootDir
+  echo "  Bins: ", proj.bins.len
+
+  let libs = buildLibs(proj, includeExamples, nimDir)
+  if libs.len > 0:
+    echo "  Libs: ", libs.len
+
+  for bin in proj.bins:
+    buildBin(proj, bin, binDir, nimDir, nimcacheDir, release, libs)
+
+  if includeExamples:
+    echo "  Examples: ", proj.examples.len
+    for ex in proj.examples:
+      buildBin(proj, ex, binDir, nimDir, nimcacheDir, release, libs)
+
+proc buildMono(proj: Project, release: bool, includeExamples: bool) =
+  let targetDir = proj.rootDir / "target"
+  let nimDir = targetDir / "nim"
+  let binDir = targetDir / "bin"
+  let nimcacheDir = targetDir / "nimcache"
+  createDir(nimDir)
+  createDir(binDir)
+  createDir(nimcacheDir)
+
+  var entries: seq[project.BinEntry] = proj.bins
+  if includeExamples:
+    entries.add(proj.examples)
+
+  echo "Building mono binary: ", proj.name
+  echo "  Entries: ", entries.len
+
+  let libs = buildLibs(proj, includeExamples, nimDir)
+  if libs.len > 0:
+    echo "  Libs: ", libs.len
+
+  # First compile each entry to a Nim module with exported entry proc
+  var imports: seq[string] = @[]
+  var cases: seq[string] = @[]
+
+  for entry in entries:
+    let inputPath = proj.rootDir / entry.path
+    let nimName = "bin_" & sanitizeNimIdent(entry.name)
+    let nimPath = nimDir / nimName & ".nim"
+
+    if not fileExists(inputPath):
+      stderr.writeLine("Warning: Entry file not found: " & inputPath)
+      continue
+
+    echo "  Generating module: ", nimName
+
+    let oldEntryProc = emitter.emitEntryProcName
+    emitter.emitEntryProcName = "clj_main_" & sanitizeNimIdent(entry.name)
+    defer: emitter.emitEntryProcName = oldEntryProc
+
+    compileFileInternal(inputPath, nimPath, @[], false, "", libs)
+    imports.add(nimName)
+    cases.add("  of \"" & entry.name & "\": discard " & "clj_main_" & sanitizeNimIdent(entry.name) & "()")
+
+  if imports.len == 0:
+    stderr.writeLine("Error: No valid entries to build")
+    quit(1)
+
+  # Generate mono wrapper
+  let monoName = sanitizeNimIdent(proj.name)
+  let monoNimPath = nimDir / "mono.nim"
+  var monoCode = "# Generated by Bara Lang — Mono Binary Wrapper\n"
+  monoCode.add("import os\n")
+  monoCode.add("import cljnim_runtime\n")
+  for imp in imports:
+    monoCode.add("import " & imp & "\n")
+  monoCode.add("\nproc main() =\n")
+  monoCode.add("  if paramCount() < 1:\n")
+  monoCode.add("    echo \"Usage: " & proj.name & " <command>\"\n")
+  monoCode.add("    echo \"Commands:\"\n")
+  for entry in entries:
+    if fileExists(proj.rootDir / entry.path):
+      monoCode.add("    echo \"  " & entry.name & "\"\n")
+  monoCode.add("    quit(1)\n")
+  monoCode.add("  let cmd = paramStr(1)\n")
+  monoCode.add("  case cmd\n")
+  for c in cases:
+    monoCode.add(c & "\n")
+  monoCode.add("  else:\n")
+  monoCode.add("    echo \"Unknown command: \" & cmd\n")
+  monoCode.add("    quit(1)\n")
+  monoCode.add("\nwhen isMainModule:\n")
+  monoCode.add("  main()\n")
+
+  writeFile(monoNimPath, monoCode)
+  echo "  Generated: ", monoNimPath
+
+  # Compile mono wrapper
+  let monoBinPath = binDir / monoName
+  let libPath = getLibPath()
+  let compilerLib = getAppDir() / "lib"
+  var cmd = "nim c"
+  if release:
+    cmd.add(" -d:release")
+  if dirExists(compilerLib) and compilerLib != libPath:
+    cmd.add(" --path:" & quoteShell(compilerLib))
+  cmd.add(" --path:" & quoteShell(libPath))
+  cmd.add(" --path:" & quoteShell(nimDir))
+  cmd.add(" --nimcache:" & quoteShell(nimcacheDir))
+  cmd.add(" -o:" & quoteShell(monoBinPath) & " " & quoteShell(monoNimPath))
+  echo "  Compiling mono: ", cmd
+  let (output, exitCode) = execCmdEx(cmd)
+  if exitCode != 0:
+    stderr.writeLine("Compilation failed for mono binary")
+    stderr.writeLine(output)
+    quit(1)
+  echo "  ✓ ", monoBinPath
 
 proc runFile*(inputPath: string) =
   let baseName = inputPath.splitFile.name
@@ -238,6 +532,7 @@ proc main() =
     echo "  cljnim [--lib-path <dir>] compile <file.clj> [output.nim]"
     echo "  cljnim [--lib-path <dir>] run <file.clj>"
     echo "  cljnim [--lib-path <dir>] read <file.clj>"
+    echo "  cljnim build [--mono] [--release] [--examples]"
     echo "  cljnim repl [--json]"
     echo "  cljnim deps"
     echo "  cljnim -e '<code>'"
@@ -272,6 +567,7 @@ proc main() =
     let nimPath = buildDir / "expr.nim"
     let binPath = buildDir / "expr"
     let forms = reader.readAll(code)
+    emitter.emitEntryProcName = ""
     let nimCode = emitter.emitProgram(forms)
     writeFile(nimPath, nimCode)
     let (compileResult, compileOut) = nimCompile(nimPath, binPath)
@@ -295,6 +591,23 @@ proc main() =
     let inputPath = args[1]
     let outputPath = if args.len >= 3: args[2] else: inputPath.changeFileExt("nim")
     compileFile(inputPath, outputPath)
+
+  of "build":
+    var monoMode = false
+    var releaseMode = false
+    var includeExamples = false
+    for i in 1..<args.len:
+      if args[i] == "--mono":
+        monoMode = true
+      elif args[i] == "--release":
+        releaseMode = true
+      elif args[i] == "--examples":
+        includeExamples = true
+    let proj = project.loadProject()
+    if monoMode:
+      buildMono(proj, releaseMode, includeExamples)
+    else:
+      buildProject(proj, releaseMode, includeExamples)
 
   of "compile-lib":
     if args.len < 2:
