@@ -428,8 +428,7 @@ proc initMacros*() =
       if whileExpr != nil:
         let gs = cljSymbol(gensymName("dw_"))
         b = @[cljList(@[cljSymbol("loop"), cljVector(@[gs, cljBool(true)]),
-          cljList(@[cljSymbol("when"), whileExpr] & b & @[cljList(@[cljSymbol("recur"), gs])]),
-          cljList(@[cljSymbol("when"), cljBool(false), cljNil()])])]
+          cljList(@[cljSymbol("when"), whileExpr] & b & @[cljList(@[cljSymbol("recur"), gs])])])]
       return cljList(@[cljSymbol("do")] & b)
     
     # Build nested doseq for multiple pairs, innermost gets the body with modifiers
@@ -438,11 +437,10 @@ proc initMacros*() =
       inner = @[cljList(@[cljSymbol("let"), cljVector(letBinds)] & inner)]
     if whenExpr != nil:
       inner = @[cljList(@[cljSymbol("when"), whenExpr] & inner)]
-      if whileExpr != nil:
-        let gs = cljSymbol(gensymName("dw_"))
-        inner = @[cljList(@[cljSymbol("loop"), cljVector(@[gs, cljBool(true)]),
-          cljList(@[cljSymbol("when"), whileExpr] & inner & @[cljList(@[cljSymbol("recur"), gs])]),
-          cljList(@[cljSymbol("when"), cljBool(false), cljNil()])])]
+    if whileExpr != nil:
+      let gs = cljSymbol(gensymName("dw_"))
+      inner = @[cljList(@[cljSymbol("loop"), cljVector(@[gs, cljBool(true)]),
+        cljList(@[cljSymbol("when"), whileExpr] & inner & @[cljList(@[cljSymbol("recur"), gs])])])]
     
     proc makeLoop(name: CljVal, coll: CljVal, innerBody: seq[CljVal]): CljVal =
       if name.kind == ckVector:
@@ -606,5 +604,9 @@ proc initMacros*() =
     return cljList(@[cljSymbol("do")] & body)
   )
 
+var macrosInitialized = false
+
 proc initBuiltinMacros*() =
+  if macrosInitialized: return
   initMacros()
+  macrosInitialized = true

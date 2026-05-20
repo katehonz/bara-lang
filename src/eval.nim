@@ -725,9 +725,10 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
         coll = args[2]
       else:
         coll = args[1]
-        if coll.kind in {ckList, ckVector} and coll.items.len > 0:
+        if coll.kind in {ckList, ckVector}:
+          if coll.items.len == 0:
+            return EvalResult(ok: false, error: "reduce of empty collection with no initial value")
           acc = coll.items[0]
-          # reduce rest
           var res = acc
           for i in 1..<coll.items.len:
             let callItems = @[fn, res, coll.items[i]]
@@ -920,12 +921,6 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
         of ckAgent: "agent"
       return EvalResult(ok: true, value: cljKeyword(typeName))
 
-    of "not":
-      numArgs(1)
-      let isFalsy = args[0].kind == ckNil or
-        (args[0].kind == ckBool and not args[0].boolVal)
-      return EvalResult(ok: true, value: cljBool(isFalsy))
-
     of "abs":
       numArgs(1)
       if args[0].kind == ckInt:
@@ -953,7 +948,7 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
       if args[0].kind == ckInt and args[1].kind == ckInt:
         if args[1].intVal == 0:
           return EvalResult(ok: false, error: "Division by zero")
-        return EvalResult(ok: true, value: cljInt(args[0].intVal mod args[1].intVal))
+        return EvalResult(ok: true, value: cljInt(args[0].intVal - (args[0].intVal div args[1].intVal) * args[1].intVal))
       return EvalResult(ok: false, error: "rem requires integers")
 
     of "min":
@@ -984,9 +979,16 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
       if args.len == 3 and args[0].kind == ckInt and args[1].kind == ckInt and args[2].kind == ckInt:
         var items: seq[CljVal] = @[]
         var i = args[0].intVal
-        while i < args[1].intVal:
-          items.add(cljInt(i))
-          i += args[2].intVal
+        let step = args[2].intVal
+        let endVal = args[1].intVal
+        if step > 0:
+          while i < endVal:
+            items.add(cljInt(i))
+            i += step
+        elif step < 0:
+          while i > endVal:
+            items.add(cljInt(i))
+            i += step
         return EvalResult(ok: true, value: cljList(items))
       return EvalResult(ok: false, error: "range requires integers")
 
@@ -1132,7 +1134,8 @@ proc evalList(items: seq[CljVal], env: Env): EvalResult =
       let currentVal = atomRegistry[args[0].strVal]
       var callItems = @[fn, currentVal]
       if args.len > 2:
-        callItems.add(args[2..^1])
+        for extra in args[2..^1]:
+          callItems.add(extra)
       let callRes = evalList(callItems, env)
       if not callRes.ok: return callRes
       atomRegistry[args[0].strVal] = callRes.value

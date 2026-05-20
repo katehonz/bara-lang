@@ -277,7 +277,7 @@ proc cljConj*(coll: CljVal, item: CljVal): CljVal =
   of ckVector:
     var newItems = coll.listItems
     newItems.add(item)
-    cljList(newItems)
+    cljVector(newItems)
   else:
     cljList(@[item])
 
@@ -315,11 +315,11 @@ proc cljSeq*(v: CljVal): CljVal =
   else: cljNil()
 
 proc cljVec*(v: CljVal): CljVal =
-  if v.isNil: return cljList(@[])
+  if v.isNil: return cljVector(@[])
   case v.kind
-  of ckList: cljList(v.listItems)
+  of ckList: cljVector(v.listItems)
   of ckVector: v
-  else: cljList(@[v])
+  else: cljVector(@[v])
 
 proc cljEmpty*(v: CljVal): CljVal =
   cljBool(cljCount(v) == 0)
@@ -430,18 +430,39 @@ proc cljType*(v: CljVal): CljVal =
   of ckList: cljKeyword("list")
   of ckVector: cljKeyword("vector")
   of ckMap: cljKeyword("map")
+  of ckSet: cljKeyword("set")
   of ckFn: cljKeyword("function")
   of ckAtom: cljKeyword("atom")
+  of ckTransient: cljKeyword("transient")
+  of ckAgent: cljKeyword("agent")
 
 proc cljMinMax*(args: seq[CljVal], isMin: bool): CljVal =
   if args.len == 0: raise newException(CatchableError, "min/max requires at least 1 argument")
   result = args[0]
   for i in 1..<args.len:
-    if args[i].kind == ckInt and result.kind == ckInt:
+    let a = args[i]
+    if a.kind == ckInt and result.kind == ckInt:
       if isMin:
-        if args[i].intVal < result.intVal: result = args[i]
+        if a.intVal < result.intVal: result = a
       else:
-        if args[i].intVal > result.intVal: result = args[i]
+        if a.intVal > result.intVal: result = a
+    elif a.kind == ckFloat and result.kind == ckFloat:
+      if isMin:
+        if a.floatVal < result.floatVal: result = a
+      else:
+        if a.floatVal > result.floatVal: result = a
+    elif a.kind == ckInt and result.kind == ckFloat:
+      let af = a.intVal.float64
+      if isMin:
+        if af < result.floatVal: result = a
+      else:
+        if af > result.floatVal: result = a
+    elif a.kind == ckFloat and result.kind == ckInt:
+      let rf = result.intVal.float64
+      if isMin:
+        if a.floatVal < rf: result = a
+      else:
+        if a.floatVal > rf: result = a
 
 proc cljAbs*(v: CljVal): CljVal =
   case v.kind

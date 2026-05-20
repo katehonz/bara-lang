@@ -77,17 +77,13 @@ proc pushLeaf[T](node: PVecNode[T], index: int, shift: int, val: seq[T]): PVecNo
   # Push a full leaf (seq of up to 32 values) into the tree at position 'index'
   result = copyNode(node)
   if shift == 0:
-    # Should not happen — we always push into internal nodes
     result = newLeafNode[T](val)
   else:
     let childIdx = (index shr shift) and BRANCHING_MASK
-    if childIdx >= result.children.len:
-      # Need to grow children array
-      let oldLen = result.children.len
-      result.children.setLen(childIdx + 1)
-      for i in oldLen..<childIdx:
-        result.children[i] = nil
-    
+    # Grow children array and fill any gaps with empty internal nodes
+    while result.children.len <= childIdx:
+      result.children.add(newInternalNode[T]())
+
     var child = result.children[childIdx]
     if child.isNil:
       if shift == BRANCHING_BITS:
@@ -96,7 +92,7 @@ proc pushLeaf[T](node: PVecNode[T], index: int, shift: int, val: seq[T]): PVecNo
         child = pushLeaf(newInternalNode[T](), index, shift - BRANCHING_BITS, val)
     else:
       child = pushLeaf(child, index, shift - BRANCHING_BITS, val)
-    
+
     result.children[childIdx] = child
 
 proc pvecConj*[T](v: PersistentVector[T], val: T): PersistentVector[T] =

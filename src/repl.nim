@@ -528,8 +528,14 @@ proc handleClient(state: var ReplState, client: Socket) =
         client.send($(%*{ "status": "error", "error": { "type": "repl/unknown-op", "message": "Unknown op: " & op } }) & "\n")
     except EOFError:
       break
-    except:
-      client.send($(%*{ "status": "error", "error": { "type": "repl/protocol-error", "message": "Protocol error" } }) & "\n")
+    except CatchableError as e:
+      client.send($(%*{ "status": "error", "error": { "type": "repl/protocol-error", "message": e.msg } }) & "\n")
+      break
+    except ValueError as e:
+      client.send($(%*{ "status": "error", "error": { "type": "repl/parse-error", "message": e.msg } }) & "\n")
+      break
+    except OSError as e:
+      client.send($(%*{ "status": "error", "error": { "type": "repl/io-error", "message": e.msg } }) & "\n")
       break
   client.close()
 

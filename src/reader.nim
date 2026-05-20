@@ -227,6 +227,20 @@ proc readAtom(s: string, i: var int): CljVal =
       except CatchableError:
         return cljSymbol(tok)
 
+  # Check for ratio literal like 1/5, -1/5, 3/4
+  let slashPos = numTok.find('/')
+  if slashPos > 0 and slashPos < numTok.len - 1:
+    let numerStr = numTok[0..<slashPos]
+    let denomStr = numTok[slashPos+1..^1]
+    try:
+      let numer = parseInt(numerStr)
+      let denom = parseInt(denomStr)
+      if denom != 0:
+        return cljList(@[cljSymbol("/"), cljInt(numer.int64), cljInt(denom.int64)])
+    except CatchableError:
+      discard
+    return cljSymbol(tok)
+
   # number
   var isFloat = false
   var isNumber = true
@@ -252,8 +266,8 @@ proc readAtom(s: string, i: var int): CljVal =
       if j + 1 < numTok.len and (numTok[j+1] == '-' or numTok[j+1] == '+'):
         discard  # skip exponent sign
     elif numTok[j] notin Digits:
-      if sawExp and (tok[j] == '-' or tok[j] == '+'):
-        if j > 0 and (tok[j-1] == 'e' or tok[j-1] == 'E'):
+      if sawExp and (numTok[j] == '-' or numTok[j] == '+'):
+        if j > 0 and (numTok[j-1] == 'e' or numTok[j-1] == 'E'):
           continue
       isNumber = false
       break
@@ -354,7 +368,7 @@ proc readMap(s: string, i: var int): CljVal =
   return cljMapFromPairs(pairs)
 
 proc readSet(s: string, i: var int): CljVal =
-  inc i  # skip '{' after # 
+  inc i  # skip '{' after #
   var items: seq[CljVal] = @[]
   while true:
     skipWhitespaceAndComments(s, i)
@@ -366,7 +380,7 @@ proc readSet(s: string, i: var int): CljVal =
     let form = readForm(s, i)
     if form != nil:
       items.add(form)
-  return cljList(@[cljSymbol("set"), cljVector(items)])
+  return cljSet(items)
 
 proc readDispatch(s: string, i: var int): CljVal =
   inc i  # skip '#'
